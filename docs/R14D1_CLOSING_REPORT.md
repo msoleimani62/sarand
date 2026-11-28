@@ -5,7 +5,8 @@ gate, the waivers and the SARIF fingerprints). The plan is `docs/R14D1_PLAN.md`;
 closes it against its twelve acceptance criteria (section 5 of the plan).
 
 Status words: **Pass** (the evidence exists and is green), **Pending** (the evidence is
-built but a run that only the owner can make is missing), **Fail** (none).
+built but a run that only the owner can make is missing), **Fail** (the evidence ran and
+failed). All twelve criteria are Pass; there is no Pending and no Fail.
 
 ## Slices
 
@@ -18,6 +19,7 @@ built but a run that only the owner can make is missing), **Fail** (none).
 | F3 waivers | `d31cdc4`, fix commit | `45992391386` | 2,053 passed, 10 skipped |
 | F4 SARIF fingerprints | `4fa459d` | `46001284295` | 2,066 passed, 10 skipped |
 | P benchmark `compare` | `0368816` | `46087877493` | 2,072 passed, 10 skipped |
+| C real-run acceptance, closing report | `24a8a13` (after one mypy fix on the owner's chain) | `46114224490` | 2,083 passed, 10 skipped |
 
 ## The twelve criteria
 
@@ -32,7 +34,7 @@ built but a run that only the owner can make is missing), **Fail** (none).
 | 7 | Structural: deterministic | Pass | the same pair twice and with shuffled input order gives the same bytes (`tests/test_structure_compare.py`) |
 | 8 | Structural: versioning and reference preservation | Pass | schema and fingerprint-basis tests; a snapshot is never overwritten without `--replace-structure-snapshot` and the previous generation is kept (`tests/test_structure_baseline_cli.py`) |
 | 9 | Integrated: tests, quality tools | Pass | for every slice the owner's chain (`ruff`, `mypy`, `bandit`, `markdownlint`, `pytest`, `git diff --check`, gitleaks of the changed files) and a CI run green on every job (table above) |
-| 10 | Integrated: real outputs against the schema | Pending | the real-run acceptance (`scripts/d1_acceptance.py`) passed all eleven checks in the sandbox on sarand (439 files), on the installed packages `click` 8.5.0 (17 files) and `requests` 2.34.2 (19 files) and on a small tree; the same run on the phone, on the sarand checkout and on the click repository, is the missing piece (below) |
+| 10 | Integrated: real outputs against the schema | Pass | the real-run acceptance (`scripts/d1_acceptance.py`) passed all eleven checks on the phone on the sarand checkout (440 files) and on the click repository (159 files), and in the sandbox on sarand, the installed `click` 8.5.0 and `requests` 2.34.2 (below) |
 | 11 | Integrated: performance of both paths recorded | Pass | `docs/R14D1_COMPARE_RESULT.md`: the sandbox run and the phone run; the findings comparison and the gate add nothing measurable and never load the structure package; the structural baseline is below a second; no optimization was needed |
 | 12 | Integrated: documentation | Pass | `docs/STRUCTURE_BASELINE.md`, `docs/FINDINGS_BASELINE.md` (en and fa), `docs/JSON_SCHEMA.md` (en and fa), `docs/RENDERERS.md` (en and fa), the README option tables (en and fa), `docs/R14D1_BENCHMARK.md`, `docs/R14D1_COMPARE_RESULT.md`, the changelog; `tests/test_json_schema.py` and `tests/test_readme_sync.py` keep the pages and the code in step |
 
@@ -51,14 +53,30 @@ original is never touched) and checks the outputs, not the code:
 | A10 | a waiver for the planted secret gives exit 0 with one waived item |
 | A11 | the SARIF result of the planted secret carries the id the gate printed |
 
-The sandbox run (2026-11-28, Python 3.12.3, the code of the commit after F4): sarand,
-`click` 8.5.0 and `requests` 2.34.2, **all 33 checks passed**. The two packages are the
-installed releases, not their repositories (the sandbox has no network), so the run on the
-click repository stays with the owner. The planted secret is built at run time and exists
-only in the copy.
+### The phone run
 
-To finish criterion 10, on the phone, from the sarand checkout with the environment
-active (the click repository cloned once):
+The owner's device, 2026-11-28, Python 3.14.6, Linux 4.14.186 aarch64, 8 CPUs, the code of
+commit `24a8a13`, the click repository cloned with `--depth 1`:
+
+| Project | Files | Checks A1 to A11 |
+|---|---|---|
+| sarand (the checkout) | 440 | 11 of 11 Pass |
+| click (the repository) | 159 | 11 of 11 Pass |
+
+The planted secret is built at run time and exists only in the copy; the original projects
+were never touched. The SARIF check (A11) found the planted secret's id among 224 results
+with a fingerprint on sarand and 11 on click.
+
+### The sandbox run
+
+2026-11-28, Python 3.12.3, 1 CPU, the code of the commit after F4: sarand,
+`click` 8.5.0 and `requests` 2.34.2 (the installed releases, because the sandbox has no
+network), **all 33 checks passed**. It ran first and found one defect of the script itself
+(a file with a secret is left out of the structure on purpose, so the secret and the file
+added for the structural check must be separate); the phone run is the one that closes
+the criterion.
+
+To repeat the phone run, from the sarand checkout with the environment active:
 
 ```text
 git clone --depth 1 https://github.com/pallets/click /tmp/click-src
@@ -66,9 +84,14 @@ python scripts/d1_acceptance.py --out /tmp/acc --project sarand=$PWD --project c
 cat /tmp/acc/acceptance.md
 ```
 
-`acceptance.md` is the record and `acceptance.json` the full one. When every check passes
-for both projects, criterion 10 is Pass and D1 is closed under its stop rule (section 6 of
-the plan); a failed check is a reproducible defect and reopens D1 for that defect only.
+`acceptance.md` is the record and `acceptance.json` the full one.
+
+## Result
+
+**D1 is accepted and closed** under its stop rule (section 6 of the plan): every Blocker
+and Major is fixed, the acceptance and regression tests pass, the twelve criteria are
+Pass, and the last CI run (`46114224490`) is green on every job. It reopens only for a
+reproducible defect, a failed criterion or a valid regression.
 
 ## Findings of the closing audit
 

@@ -185,6 +185,8 @@ slice.
 
 ## 8. Progress
 
+**D1 is accepted and closed** (see `docs/R14D1_CLOSING_REPORT.md`); the table is the record of how.
+
 | Slice | Result | Evidence |
 |---|---|---|
 | S1 structural comparison (library) | Pass, closed | commit `cd2f807`, CI run `44968799181` green, 1,858 passed and 10 skipped, `docs/STRUCTURE_BASELINE.md` |
@@ -194,7 +196,7 @@ slice.
 | F3 waivers | Pass, closed (after three chain fixes) | commit `d31cdc4` (`[[waivers]]`, 57 new tests); CI run `45971453963` failed only in gitleaks (an id-shaped test literal `ID_B`), the fix commit built it at run time through a helper (ruff FLY002 refuses a join of constants) and ignored the `d31cdc4` fingerprint; before that the chain stopped on ruff ISC004 (a two-line f-string in a tuple); chain green (2,053 passed, 10 skipped); CI run `45992391386` green on every job; the decisions are under "Decisions taken in F3" below |
 | F4 SARIF fingerprints | Pass, closed | commit `4fa459d` (secrets carry `partialFingerprints`, 13 new tests, the `hybrid` SARIF golden gained two keys); the owner's chain green (2,066 passed, 10 skipped); CI run `46001284295` green on every job; the decisions are under "Decisions taken in F4" below |
 | P performance of both paths | Pass, closed | commit `0368816` (`compare` mode, 6 new tests); the owner's chain green (2,072 passed, 10 skipped); CI run `46087877493` green on every job; numbers in `docs/R14D1_COMPARE_RESULT.md` for the sandbox and for the phone: the findings comparison and the gate add nothing measurable and never load the structure package; the structural baseline is below a second; no optimization was made |
-| C real outputs, documentation, closing report | Pending: the acceptance script and the report are built and the sandbox runs passed (33 of 33 checks); the run on the phone, on sarand and the click repository, is missing | `scripts/d1_acceptance.py`, `docs/R14D1_CLOSING_REPORT.md`; criterion 10 is Pending until that run passes |
+| C real outputs, documentation, closing report | Pass, closed (after one chain fix) | commit `24a8a13` (`scripts/d1_acceptance.py`, `docs/R14D1_CLOSING_REPORT.md`, 11 new tests); the chain first stopped on mypy (the list of results needed an explicit type); chain green (2,083 passed, 10 skipped); CI run `46114224490` green on every job; the real-run acceptance passed 11 of 11 checks on the phone on sarand (440 files) and on the click repository (159 files); every one of the twelve criteria is Pass in `docs/R14D1_CLOSING_REPORT.md` |
 
 ### Decisions taken in F1 (they refine section 3.1)
 
@@ -225,8 +227,8 @@ slice.
 - **The click evidence is two-part:** the sandbox has no network, so it ran on the
   installed `click` and `requests` packages; the clone of the click repository and the
   phone run are the owner's step, with the command in the closing report.
-- **Criterion 10 stays Pending until that run passes;** the closing report says so and
-  does not round it up.
+- **Criterion 10 stayed Pending until the phone run passed,** and was set to Pass only
+  when it did (sarand 11 of 11, click 11 of 11).
 
 ### Decisions taken in P
 
