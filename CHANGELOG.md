@@ -6,6 +6,13 @@ version may include behaviour changes.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-29
+
+sarand leaves the alpha stage with this release: the PyPI development status is now
+`4 - Beta`. The JSON report has a versioned schema with a compatibility policy
+(`docs/JSON_SCHEMA.md`); while sarand is 0.x a minor version may still change behaviour,
+and each such change is listed here.
+
 ### Fixed
 
 - **Audit remediation SAR-02 to SAR-23.** A timeout is now recognised by the
