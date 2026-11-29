@@ -311,22 +311,22 @@ class _SpdxParser:
         return alternatives
 
     def _primary(self) -> list[list[str]]:
-        token = self._peek()
-        if token is None:
+        word = self._peek()
+        if word is None:
             raise _NotSpdx("expression ends early")
-        if token == "(":
+        if word == "(":
             self._take()
             inner = self._expression()
             if self._peek() != ")":
                 raise _NotSpdx("unclosed parenthesis")
             self._take()
             return inner
-        if token == ")" or token.upper() in ("AND", "OR", "WITH"):
+        if word == ")" or word.upper() in ("AND", "OR", "WITH"):
             raise _NotSpdx("operand expected")
-        if not _SPDX_ID.match(token):
+        if not _SPDX_ID.match(word):
             raise _NotSpdx("not an SPDX id")
         self._take()
-        return [[_ALIASES.get(token.lower(), token)]]
+        return [[_ALIASES.get(word.lower(), word)]]
 
 
 def _merge(left: list[str], right: list[str]) -> list[str]:

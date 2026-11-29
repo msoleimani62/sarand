@@ -40,6 +40,10 @@ def _result_payload(result: CommandResult) -> dict[str, Any]:
     `state` (شمای ۱٫۶) برداشت مشترک از وضعیت چک است، تا خواننده خودش استنتاج نکند.
     """
     payload = {**result.__dict__, "state": check_state(result)}
+    # `runner_cause` is an in-memory fact for the failure classifier, not part of
+    # the report (SAR-03); the golden snapshots and the schema stay unchanged.
+    # `runner_cause` فقط داخل حافظه است و در گزارش نمی‌آید.
+    payload.pop("runner_cause", None)
     if not payload.get("inconclusive_reason"):
         payload.pop("inconclusive_reason", None)
     return payload

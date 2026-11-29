@@ -629,3 +629,20 @@ def test_sar23_environment_values_in_the_device_report_are_redacted(
     from sarand.device_report.report import redact_env_value
 
     assert redact_env_value(key, value) == expected
+
+
+def test_sar03_the_runner_cause_is_not_written_to_the_json_report() -> None:
+    from sarand.renderers.json_renderer import _result_payload
+
+    result = make_command_result("tool", 0, "ok", 0.0)
+    assert result.runner_cause is None
+    assert "runner_cause" not in _result_payload(result)
+    tagged = make_command_result("tool", 124, asyncio.run(_timed_out_output()), 0.0)
+    assert tagged.runner_cause == "timeout"
+    assert "runner_cause" not in _result_payload(tagged)
+
+
+async def _timed_out_output() -> str:
+    from sarand.utils.command import _timed_out
+
+    return _timed_out("partial")

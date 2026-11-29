@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import re
 import shutil
@@ -17,6 +18,7 @@ import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Self
 
 from sarand.constants import (
     CAUSE_OS_ERROR,
@@ -81,7 +83,7 @@ class RunnerOutput(str):
 
     execution_cause: str
 
-    def __new__(cls, text: str, execution_cause: str = "") -> RunnerOutput:
+    def __new__(cls, text: str, execution_cause: str = "") -> Self:
         obj = super().__new__(cls, text)
         obj.execution_cause = execution_cause
         return obj
@@ -391,10 +393,8 @@ async def _finish_drain(task: asyncio.Task[bytes]) -> bytes:
         )
     except TimeoutError:
         task.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError, Exception):
             await task
-        except (asyncio.CancelledError, Exception):
-            pass
         return b""
 
 
