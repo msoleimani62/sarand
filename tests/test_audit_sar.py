@@ -491,9 +491,7 @@ def test_sar21_members_outside_the_root_are_ignored_and_nothing_raises(
     root, outside = tmp_path / "proj", tmp_path / "outside"
     _crate(outside)
     _crate(root / "crates" / "a")
-    members = (
-        f'"../outside", "{outside}", "{tmp_path}/*", "crates/../../outside", "crates/*"'
-    )
+    members = f'"../outside", "{outside.as_posix()}", "{tmp_path.as_posix()}/*", "crates/../../outside", "crates/*"'
     (root / "Cargo.toml").write_text(
         f"[workspace]\nmembers = [{members}]\n", encoding="utf-8"
     )
