@@ -646,3 +646,10 @@ async def _timed_out_output() -> str:
     from sarand.utils.command import _timed_out
 
     return _timed_out("partial")
+
+
+def test_sar16_a_platform_without_sched_getaffinity_uses_the_cpu_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delattr(os, "sched_getaffinity", raising=False)
+    assert resources.usable_cpu_count(tmp_path / "missing") == os.cpu_count()

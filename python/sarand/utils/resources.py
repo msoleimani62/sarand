@@ -61,10 +61,18 @@ def cgroup_cpu_limit(root: Path = CGROUP_ROOT) -> int | None:
 
 def usable_cpu_count(root: Path = CGROUP_ROOT) -> int | None:
     """CPUs this process may use: affinity (cpuset) capped by the cgroup quota."""
-    try:
-        base: int | None = len(os.sched_getaffinity(0))
-    except (AttributeError, OSError):
+    # `getattr`, not `os.sched_getaffinity(...)`: the function exists on Linux only,
+    # and mypy checks the attribute on macOS and Windows too.
+    # `getattr` چون این تابع فقط روی Linux هست و mypy روی macOS و Windows هم بررسی می‌کند.
+    affinity = getattr(os, "sched_getaffinity", None)
+    base: int | None
+    if affinity is None:
         base = os.cpu_count()
+    else:
+        try:
+            base = len(affinity(0))
+        except OSError:
+            base = os.cpu_count()
     limit = cgroup_cpu_limit(root)
     if base is None:
         return limit
