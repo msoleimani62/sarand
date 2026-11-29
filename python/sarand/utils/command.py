@@ -35,6 +35,7 @@ from sarand.constants import (
     WARNING_LINE_PATTERNS,
 )
 from sarand.models.results import CommandResult, Issue
+from sarand.utils import winjob
 
 
 def _resolve_argv(cmd: Sequence[str]) -> list[str]:
@@ -114,6 +115,7 @@ def _os_error(exc: OSError) -> RunnerOutput:
 def _kill_group_sync(proc: subprocess.Popen[str]) -> None:
     """Kill the whole process group (POSIX) or tree (Windows) of `proc`, best effort."""
     if sys.platform == "win32":
+        winjob.terminate(proc.pid)
         try:
             subprocess.run(  # nosec B603 B607
                 ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
@@ -168,6 +170,8 @@ def run_cmd(
         return 127, _not_found(cmd[0]), time.perf_counter() - start
     except OSError as exc:
         return 1, _os_error(exc), time.perf_counter() - start
+    if sys.platform == "win32":
+        winjob.attach(proc.pid)
     try:
         stdout, _ = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired as exc:
@@ -180,10 +184,13 @@ def run_cmd(
             partial = (partial or "") + (more or "")
         except subprocess.TimeoutExpired:
             pass
+        winjob.release(proc.pid)
         return 124, _timed_out(partial or ""), time.perf_counter() - start
     except BaseException:
         _kill_group_sync(proc)
+        winjob.release(proc.pid)
         raise
+    winjob.release(proc.pid)
     return proc.returncode, RunnerOutput(stdout or ""), time.perf_counter() - start
 
 
@@ -356,10 +363,14 @@ async def _terminate_process(proc: asyncio.subprocess.Process) -> None:
 async def _taskkill_tree(proc: asyncio.subprocess.Process) -> None:
     """Windows: end `proc` and its descendants (`taskkill /T /F`), then the process.
 
-    Only descendants still linked to a live parent are reached; a Job Object would
-    be needed to also catch orphans, which is a recorded limit (PLATFORM-UNVERIFIED).
-    فقط فرزندانی که هنوز به والد زنده وصل‌اند گرفته می‌شوند؛ برای یتیم‌ها Job Object لازم است.
+    The command's Job Object (`utils/winjob.py`) is terminated first: it also ends
+    orphans, which `taskkill /T` cannot reach because it follows live parent links.
+    Without a job (it could not be created or joined) only the tree below a live
+    parent is reached.
+    ابتدا Job Object فرمان بسته می‌شود که یتیم‌ها را هم می‌گیرد؛ `taskkill /T` فقط به
+    والد زنده وصل است. بدون job فقط درخت زیر والد زنده گرفته می‌شود.
     """
+    winjob.terminate(proc.pid)
     if proc.returncode is None:
         try:
             killer = await asyncio.create_subprocess_exec(
@@ -527,6 +538,7 @@ async def _run_cmd(
                 stderr=asyncio.subprocess.STDOUT,
                 env=env,
             )
+            winjob.attach(proc.pid)
 
         communicate_task = asyncio.create_task(_drain(proc, max_output_bytes))
 
@@ -560,3 +572,6 @@ async def _run_cmd(
         if communicate_task is not None and not communicate_task.done():
             await _finish_drain(communicate_task)
         return 1, _os_error(exc), time.perf_counter() - start
+    finally:
+        if proc is not None:
+            winjob.release(proc.pid)

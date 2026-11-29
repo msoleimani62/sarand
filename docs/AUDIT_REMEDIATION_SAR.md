@@ -17,7 +17,7 @@ evidence.
 | SAR-01 path normalisation | Covered | Both scan engines store project-relative paths with `/`; no change. |
 | SAR-02 false FIXED | Fixed | A credential-shaped file excluded by name is never content-scanned but counted as scanned; its old finding became `fixed`. Now only files whose content was scanned count (`core/baseline.py`, `_content_scanned`). |
 | SAR-03 timeout by exit code and text | Fixed | A tool printing the sentinel and exiting 124 was a "timeout". The runner now tags its output (`RunnerOutput`, `CommandResult.runner_cause`); text is only a fallback for untagged results. |
-| SAR-04 process tree | Fixed (POSIX verified) | A leader that had exited left grandchildren alive and holding the pipe: a 1 s timeout took 8 s. The group is now always signalled and the pipe read is bounded. Windows uses `taskkill /T /F`; orphans need a Job Object (not done, unverified). |
+| SAR-04 process tree | Fixed (POSIX verified; Windows Job Object added after, see below) | A leader that had exited left grandchildren alive and holding the pipe: a 1 s timeout took 8 s. The group is now always signalled and the pipe read is bounded. Windows uses `taskkill /T /F`; orphans need a Job Object (not done, unverified). |
 | SAR-05 SPDX precedence | Fixed | `(MIT OR Apache-2.0) AND GPL-3.0-only` let MIT alone pass. Recursive-descent parser, result in disjunctive normal form, invalid text stays one opaque entry. |
 | SAR-06 report destroyed first | Fixed | The device report truncated the old file before scanning. Now a non-destructive writability probe and an atomic replace. |
 | SAR-07 size ignores excludes | Fixed | `path_size_bytes` honours `--exclude`. `max_depth` and the filesystem boundary stay out of a size on purpose (a size is the size of the tree). |
@@ -46,3 +46,11 @@ evidence.
   (SAR-07): the contract is now "size of what is scanned", not a new field.
 - The report's stage-1 snapshot register and stage-7 tool matrix are process steps;
   the tool results are the owner's CI run.
+
+## Follow-up: Windows Job Object (SAR-04)
+
+`utils/winjob.py` puts each command in a Job Object (`KILL_ON_JOB_CLOSE`), ends the
+job on a timeout or cancellation and releases it, without killing anything, when the
+command ends normally. Evidence is the Windows CI job (`tests/test_winjob.py`); it was
+not run on Windows by the author. Remaining limit: a child spawned in the first instant
+before the process joined the job is not covered.
