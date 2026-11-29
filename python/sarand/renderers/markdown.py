@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from sarand.constants import AI_NOTICE, LANG_MAP, MAX_ISSUE_ROWS
 from sarand.core.architecture import architecture_lines, build_architecture, risk_lines
 from sarand.core.check_states import (
@@ -74,6 +76,19 @@ _BADGES = {
 }
 
 
+def _fenced(text: str, language: str = "") -> list[str]:
+    """`text` as a fenced code block that the text itself cannot close (SAR-22).
+
+    The fence is one backtick longer than the longest run of backticks inside the
+    text (at least three), so a project file or a tool output that contains
+    ``` ... ``` stays inside the block instead of breaking the document.
+    خودِ فنس یک بک‌تیک بلندتر از طولانی‌ترین رشته‌ی بک‌تیک داخل متن است.
+    """
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return [f"{fence}{language}", text, fence]
+
+
 def _status_badge(result: CommandResult) -> str:
     """The badge of the shared check state (core/check_states.py)."""
     return _BADGES[check_state(result)]
@@ -123,7 +138,7 @@ def _render_command_block(
     if result.skipped:
         lines.extend(["", f"*Skipped:* {result.skip_reason}", ""])
         return lines
-    lines.extend(["", "```text", result.summary or "(no output)", "```"])
+    lines.extend(["", *_fenced(result.summary or "(no output)", "text")])
     # Previously this only ever appeared on FAIL, so a passing tool's
     # full output (all clippy hints, every test name, etc.) was
     # permanently unreachable in the report -- even under --full,
@@ -146,9 +161,7 @@ def _render_command_block(
                 "<details>",
                 "<summary>Full output</summary>",
                 "",
-                "```text",
-                result.raw_output,
-                "```",
+                *_fenced(result.raw_output, "text"),
                 "",
                 "</details>",
                 "",
@@ -848,14 +861,10 @@ def render(
             f"- **Ahead / Behind:** {data.git.ahead} / {data.git.behind}",
             "",
             "### Status",
-            "```text",
-            data.git.status or "(clean)",
-            "```",
+            *_fenced(data.git.status or "(clean)", "text"),
             "",
             "### Recent commits",
-            "```text",
-            data.git.log or "(none)",
-            "```",
+            *_fenced(data.git.log or "(none)", "text"),
             "",
         ]
     )
@@ -901,7 +910,7 @@ def render(
             )
 
     if data.ai_summary:
-        parts.extend(["## AI Summary", "", "```text", data.ai_summary, "```", ""])
+        parts.extend(["## AI Summary", "", *_fenced(data.ai_summary, "text"), ""])
 
     if data.suggested_reading_order:
         parts.extend(
@@ -1044,9 +1053,7 @@ def render(
         [
             "## Project tree",
             "",
-            "```text",
-            data.tree_text,
-            "```",
+            *_fenced(data.tree_text, "text"),
             "",
             (
                 f"## Included files ({len(data.included_files)} included / {len(data.skipped_files)} skipped / "
@@ -1144,9 +1151,7 @@ def render(
                     "",
                     f"Size: {human_size(size)}",
                     "",
-                    f"```{lang}",
-                    text.removesuffix("\n"),
-                    "```",
+                    *_fenced(text.removesuffix("\n"), lang),
                 ]
             )
 

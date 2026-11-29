@@ -47,18 +47,23 @@ pub fn count_lines(path: &Path) -> LineCounts {
         Ok(f) => f,
         Err(_) => return LineCounts::default(),
     };
-    let reader = BufReader::new(file);
+    let mut reader = BufReader::new(file);
     let mut counts = LineCounts::default();
+    let mut raw: Vec<u8> = Vec::new();
 
-    for line in reader.lines() {
-        // `lines()` yields an error on invalid UTF-8; treat that single
-        // line as an (uncounted) boundary rather than aborting the file.
-        // `lines()` روی UTF-8 نامعتبر خطا می‌دهد؛ آن خط را به‌جای متوقف
-        // کردن کل فایل، صرفاً نادیده می‌گیریم.
-        let line = match line {
-            Ok(l) => l,
-            Err(_) => continue,
-        };
+    // Lines end at `\n` only (a `\r` before it is trimmed away like any other
+    // whitespace), and invalid UTF-8 is replaced, so the line is still counted:
+    // this is exactly what the Python fallback does with `newline="\n"` and
+    // `errors="replace"` (SAR-10). `BufRead::lines()` used to drop such a line.
+    // خط فقط با `\n` تمام می‌شود و UTF-8 نامعتبر جایگزین می‌شود تا خط شمرده شود؛
+    // دقیقاً مثل fallback پایتون. `lines()` چنین خطی را کنار می‌گذاشت.
+    loop {
+        raw.clear();
+        match reader.read_until(b'\n', &mut raw) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+        let line = String::from_utf8_lossy(&raw);
         counts.total += 1;
         let trimmed = line.trim();
         if trimmed.is_empty() {

@@ -106,6 +106,7 @@ from sarand.utils.command import set_max_concurrent_commands
 from sarand.utils.fs import human_size
 from sarand.utils.installation import installation_info, stale_note
 from sarand.utils.logging import get_logger, setup_logging
+from sarand.utils.resources import usable_cpu_count
 from sarand.utils.sizes import size_argument
 from sarand.utils.stdio import harden_stdio
 
@@ -693,7 +694,7 @@ async def run(config: SarandConfig) -> int:
     # One process-wide limit on external tools (AGENTS.md 5.73): --jobs, then
     # SARAND_JOBS, then one per CPU and per GiB of free memory.
     # یک سقف سراسری روی ابزارهای بیرونی: --jobs، بعد SARAND_JOBS، بعد پیش‌فرض دستگاه.
-    cpus = os.cpu_count()
+    cpus = usable_cpu_count()
     free_memory = available_memory_bytes()
     try:
         jobs = resolve_jobs(config.jobs, os.environ, cpus, free_memory)

@@ -32,6 +32,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import defaultdict
+from dataclasses import MISSING, fields
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +45,7 @@ from sarand.constants import (
 from sarand.core.secrets import content_rule_signatures
 from sarand.models.results import SecretFinding, TodoItem
 from sarand.rust_bridge import FileRecord
-from sarand.utils.fs import slugify_project_name
+from sarand.utils.fs import atomic_write_text, slugify_project_name
 from sarand.utils.logging import get_logger
 
 logger = get_logger("cache")
@@ -85,16 +86,62 @@ def _cache_path(output_dir: Path, project_root: Path) -> Path:
     return output_dir / _CACHE_SUBDIR / f"{slug}-{path_hash}.json"
 
 
+def _field_names(cls: type, *, required_only: bool = False) -> frozenset[str]:
+    return frozenset(
+        f.name
+        for f in fields(cls)
+        if not required_only or (f.default is MISSING and f.default_factory is MISSING)
+    )
+
+
+_TODO_FIELDS = _field_names(TodoItem)
+_TODO_REQUIRED = _field_names(TodoItem, required_only=True)
+_SECRET_FIELDS = _field_names(SecretFinding)
+_SECRET_REQUIRED = _field_names(SecretFinding, required_only=True)
+
+
+def _valid_entry(entry: Any) -> bool:
+    """True when one stored file entry has exactly the shape this module writes.
+
+    `hash` a string, `todos` and `secrets` lists of objects whose keys are fields
+    of `TodoItem` / `SecretFinding`. Anything else means the cache was damaged or
+    written by something else, and the entry is dropped.
+    """
+    if not isinstance(entry, dict) or not isinstance(entry.get("hash"), str):
+        return False
+    for key, allowed, required in (
+        ("todos", _TODO_FIELDS, _TODO_REQUIRED),
+        ("secrets", _SECRET_FIELDS, _SECRET_REQUIRED),
+    ):
+        items = entry.get(key, [])
+        if not isinstance(items, list):
+            return False
+        for item in items:
+            if not isinstance(item, dict):
+                return False
+            keys = set(item)
+            if not required <= keys <= allowed:
+                return False
+    return True
+
+
 def load_cache(output_dir: Path, project_root: Path) -> dict[str, dict[str, Any]]:
     """Load the previous run's cache. Never raises, and treats a stale
     rules fingerprint or a missing/corrupt file as an empty cache --
-    both simply mean "do a full scan," same as a first run."""
+    both simply mean "do a full scan," same as a first run.
+
+    Every layer is checked (undecodable bytes, JSON, the root type, the `files`
+    type, each entry's shape): a damaged file or entry can only cost a re-scan,
+    never a crash and never a wrong result (SAR-11).
+    """
     path = _cache_path(output_dir, project_root)
     if not path.exists():
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, RecursionError):
+        return {}
+    if not isinstance(data, dict):
         return {}
     if (
         data.get("version") != _CACHE_VERSION
@@ -102,13 +149,24 @@ def load_cache(output_dir: Path, project_root: Path) -> dict[str, dict[str, Any]
     ):
         logger.info("Cache invalidated (version or detection rules changed)")
         return {}
-    return data.get("files", {})
+    files = data.get("files", {})
+    if not isinstance(files, dict):
+        return {}
+    return {
+        key: entry
+        for key, entry in files.items()
+        if isinstance(key, str) and _valid_entry(entry)
+    }
 
 
 def save_cache(
     output_dir: Path, project_root: Path, files: dict[str, dict[str, Any]]
 ) -> None:
-    """Persist this run's per-file hash + TODO/secret findings."""
+    """Persist this run's per-file hash + TODO/secret findings.
+
+    Written to a temporary file and moved into place, so an interrupted or failed
+    save leaves the previous cache intact (SAR-11).
+    """
     path = _cache_path(output_dir, project_root)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
@@ -116,7 +174,7 @@ def save_cache(
         "rules_fingerprint": _rules_fingerprint(),
         "files": files,
     }
-    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    atomic_write_text(path, json.dumps(payload, ensure_ascii=False))
 
 
 def partition_cache_hits(

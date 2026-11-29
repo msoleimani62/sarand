@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import sys
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -94,6 +95,36 @@ class Report:
 
     def render(self) -> str:
         return "\n".join(self.lines) + "\n"
+
+
+_SECRET_NAME_MARKERS = (
+    "TOKEN",
+    "KEY",
+    "SECRET",
+    "PASS",
+    "AUTH",
+    "CREDENTIAL",
+    "COOKIE",
+    "SESSION",
+    "PRIVATE",
+    "BEARER",
+    "SIGNATURE",
+)
+_URL_USERINFO = re.compile(r"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*://)[^/@\s]+@")
+
+
+def redact_env_value(key: str, value: str) -> str:
+    """The value of an environment variable as it may appear in the report.
+
+    A name that looks like a secret is replaced completely, and credentials inside
+    a URL (`scheme://user:pass@host`) are masked, so a report that is shared or
+    uploaded cannot carry them (SAR-23). Only variables the report asks for are
+    ever passed here.
+    نام شبیه راز کاملاً جایگزین می‌شود و اعتبارنامه داخل URL پوشانده می‌شود.
+    """
+    if any(marker in key.upper() for marker in _SECRET_NAME_MARKERS):
+        return "<redacted>"
+    return _URL_USERINFO.sub(r"\g<scheme><redacted>@", value)
 
 
 def _limit(rows: list, top_n: int) -> list:
@@ -319,7 +350,7 @@ def collect_storage_overview(report: Report, config: DeviceReportConfig) -> None
         except OSError:
             children = []
         for child in children:
-            num_bytes = path_size_bytes(child)
+            num_bytes = path_size_bytes(child, exclude_paths=config.exclude_paths)
             entries.append((num_bytes, str(child)))
             report.record_space(num_bytes, str(child), "top-level")
 
@@ -358,7 +389,11 @@ def collect_packages(report: Report, config: DeviceReportConfig) -> None:
 
         apt_cache = Path("/var/cache/apt/archives")
         if apt_cache.is_dir():
-            report.record_space(path_size_bytes(apt_cache), str(apt_cache), "APT cache")
+            report.record_space(
+                path_size_bytes(apt_cache, exclude_paths=config.exclude_paths),
+                str(apt_cache),
+                "APT cache",
+            )
 
     if env.tool_available("pacman"):
         ran, output = env.run_tool(Path.home(), "pacman", "-Q")
@@ -371,7 +406,9 @@ def collect_packages(report: Report, config: DeviceReportConfig) -> None:
 
         pacman_cache = Path("/var/cache/pacman/pkg")
         if pacman_cache.is_dir():
-            cache_bytes = path_size_bytes(pacman_cache)
+            cache_bytes = path_size_bytes(
+                pacman_cache, exclude_paths=config.exclude_paths
+            )
             report.write("**Pacman cache**")
             report.write()
             report.fence_open()
@@ -428,7 +465,7 @@ def collect_toolchain(report: Report, config: DeviceReportConfig) -> None:
     for directory in candidates:
         if not directory.exists():
             continue
-        num_bytes = path_size_bytes(directory)
+        num_bytes = path_size_bytes(directory, exclude_paths=config.exclude_paths)
         report.write(f"{directory!s:<55} {human_size(num_bytes):>12}")
         report.record_space(num_bytes, str(directory), "toolchain/cache")
     report.fence_close()
@@ -463,7 +500,7 @@ def collect_toolchain(report: Report, config: DeviceReportConfig) -> None:
             exclude_paths=config.exclude_paths,
             max_depth=config.max_depth,
         ):
-            num_bytes = path_size_bytes(found_dir)
+            num_bytes = path_size_bytes(found_dir, exclude_paths=config.exclude_paths)
             name = found_dir.name
             if name in env.AGGREGATE_CACHE_DIR_NAMES and not config.expand_aggregates:
                 aggregate_groups.setdefault(name, []).append(
@@ -553,7 +590,7 @@ def collect_android_termux_kali(report: Report, config: DeviceReportConfig) -> N
             path = Path(path_str)
             if not path.exists():
                 continue
-            num_bytes = path_size_bytes(path)
+            num_bytes = path_size_bytes(path, exclude_paths=config.exclude_paths)
             report.write(f"{path_str:<55} {human_size(num_bytes):>12}")
             report.record_space(num_bytes, path_str, "Termux")
         report.fence_close()
@@ -566,7 +603,7 @@ def collect_android_termux_kali(report: Report, config: DeviceReportConfig) -> N
             path = Path(path_str)
             if not path.exists():
                 continue
-            num_bytes = path_size_bytes(path)
+            num_bytes = path_size_bytes(path, exclude_paths=config.exclude_paths)
             report.write(f"{path_str:<60} {human_size(num_bytes):>12}")
             report.record_space(num_bytes, path_str, "NetHunter")
         report.fence_close()
@@ -589,10 +626,7 @@ def collect_android_termux_kali(report: Report, config: DeviceReportConfig) -> N
         report.write("proot indicators:")
         for key, value in os.environ.items():
             if key.startswith(("PROOT", "TERMUX", "PREFIX", "ANDROID")):
-                secret_markers = ("TOKEN", "KEY", "SECRET", "PASSWORD", "PASS", "AUTH")
-                if any(s in key.upper() for s in secret_markers):
-                    value = "<redacted>"
-                report.write(f"{key}={value}")
+                report.write(f"{key}={redact_env_value(key, value)}")
         report.fence_close()
 
 
@@ -617,7 +651,7 @@ def collect_git_repos(report: Report, config: DeviceReportConfig) -> None:
             repo = git_dir.parent
             if not repo.is_dir():
                 continue
-            num_bytes = path_size_bytes(repo)
+            num_bytes = path_size_bytes(repo, exclude_paths=config.exclude_paths)
             status = "unknown"
             if env.tool_available("git"):
                 _rc, output, _d = _git_status(repo)
@@ -827,12 +861,19 @@ def collect_downloads(report: Report, config: DeviceReportConfig) -> None:
         report.write()
         return
 
-    report.record_space(path_size_bytes(dl_dir), str(dl_dir), "Downloads")
+    report.record_space(
+        path_size_bytes(dl_dir, exclude_paths=config.exclude_paths),
+        str(dl_dir),
+        "Downloads",
+    )
 
     report.subsection("Largest Download Entries")
     report.fence_open()
     try:
-        entries = [(path_size_bytes(c), str(c)) for c in dl_dir.iterdir()]
+        entries = [
+            (path_size_bytes(c, exclude_paths=config.exclude_paths), str(c))
+            for c in dl_dir.iterdir()
+        ]
     except OSError:
         entries = []
     entries.sort(reverse=True)

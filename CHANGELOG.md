@@ -8,6 +8,21 @@ version may include behaviour changes.
 
 ### Fixed
 
+- **Audit remediation SAR-02 to SAR-23.** A timeout is now recognised by the
+  runner's own tag instead of exit code 124 plus a text line, and a daemonised
+  grandchild can no longer hold a command past its timeout; SPDX expressions keep
+  their `AND`/`OR` structure; a credential-shaped file excluded by name is reported
+  `not_checked` instead of `fixed`; malformed baseline fields are a clean exit-4
+  error; a damaged cache or persisted configuration is ignored instead of crashing;
+  RC state is private (`0o600`); the device report no longer destroys the previous
+  report, rejects `nan`/`inf`/negative numbers, honours `--exclude` in sizes and
+  counts hard links once; the installer traps `HUP`; CPU and memory follow cgroup
+  limits; Cargo workspace members must lie inside the project; the tree builders
+  do not enter symlinked directories; Markdown code fences adapt to their content;
+  both line counters agree on invalid UTF-8 and lone `\r`. See
+  `docs/AUDIT_REMEDIATION_SAR.md` for each finding, including the ones that were not
+  defects.
+
 - **Audit remediation H-01 through H-05.** Hash selection is now deterministic
   across scan engines; report names are restricted to safe filename components
   and output targets are checked for symlink escapes; reports and SHA-256

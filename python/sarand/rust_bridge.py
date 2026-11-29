@@ -305,7 +305,11 @@ def build_tree_text(
 def _count_lines(path: Path) -> tuple[int, int, int, int]:
     total = code = comment = blank = 0
     try:
-        with path.open("r", encoding="utf-8", errors="replace") as fh:
+        # `newline="\n"`: a line ends at "\n" only (no universal-newline splitting
+        # of a lone "\r"), the same as the Rust core; invalid bytes are replaced,
+        # so the line is still counted (SAR-10).
+        # فقط "\n" پایان خط است، مثل هسته‌ی Rust.
+        with path.open("r", encoding="utf-8", errors="replace", newline="\n") as fh:
             for line in fh:
                 total += 1
                 stripped = line.strip()
@@ -488,7 +492,10 @@ def _pure_python_tree(
             connector = "└── " if last else "├── "
             suffix = "/" if entry.is_dir() else ""
             lines.append(f"{prefix}{connector}{entry.name}{suffix}")
-            if entry.is_dir():
+            # A symlink is listed but never entered: its target may lie outside
+            # the project or loop back into it (SAR-17).
+            # symlink نمایش داده می‌شود ولی وارد آن نمی‌شویم.
+            if entry.is_dir() and not entry.is_symlink():
                 extension = "    " if last else "│   "
                 walk(entry, prefix + extension, depth + 1)
 

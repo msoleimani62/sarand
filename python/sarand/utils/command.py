@@ -19,6 +19,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from sarand.constants import (
+    CAUSE_OS_ERROR,
+    CAUSE_TIMEOUT,
+    CAUSE_TOOL_NOT_FOUND,
     DEFAULT_CMD_TIMEOUT,
     ERROR_LINE_PATTERNS,
     INCONCLUSIVE_KIND_MARKERS,
@@ -60,17 +63,77 @@ def _resolve_argv(cmd: Sequence[str]) -> list[str]:
     return argv
 
 
-def _timed_out(output: str) -> str:
+# How long the pipe is still read after the process group was killed.
+# مدت خواندن لوله پس از kill گروه پردازش.
+_DRAIN_GRACE_SECONDS = 5.0
+
+
+class RunnerOutput(str):
+    """Output of a command, tagged by the runner with why it ended.
+
+    `execution_cause` is "" when the tool itself ran and exited (whatever its exit
+    code), and "timeout", "tool_not_found" or "os_error" when the runner could not
+    run it. The tag lives on the object, never in the text, so a tool that prints
+    the sentinel line and exits with 124 cannot pass for a timeout (SAR-03).
+    برچسب علت روی خودِ شیء است نه در متن؛ ابزاری که خط نشانگر را چاپ کند و با ۱۲۴ خارج
+    شود نمی‌تواند خود را timeout جا بزند.
+    """
+
+    execution_cause: str
+
+    def __new__(cls, text: str, execution_cause: str = "") -> RunnerOutput:
+        obj = super().__new__(cls, text)
+        obj.execution_cause = execution_cause
+        return obj
+
+
+def _timed_out(output: str) -> RunnerOutput:
     """The output of a timed-out command, always ending with the sentinel line.
 
     The partial output a tool printed before the timeout is kept; the sentinel
-    line (with the exit code 124) is how `core/failures.py` tells a timeout of the
-    runner from a tool that itself exits with 124.
-    خروجی ناقص حفظ می‌شود و خط نشانگر همیشه آخر می‌آید؛ همین، timeout را از خروجی
-    ۱۲۴ خودِ ابزار جدا می‌کند.
+    line stays for readers of the report, but the cause is the tag on the returned
+    object (`RunnerOutput`), which `core/failures.py` trusts.
+    خروجی ناقص حفظ می‌شود و خط نشانگر برای خواننده‌ی گزارش آخر می‌آید؛ ولی علت از
+    برچسب شیء خوانده می‌شود.
     """
     partial = output.rstrip("\n")
-    return f"{partial}\n{SENTINEL_TIMEOUT}" if partial else SENTINEL_TIMEOUT
+    text = f"{partial}\n{SENTINEL_TIMEOUT}" if partial else SENTINEL_TIMEOUT
+    return RunnerOutput(text, CAUSE_TIMEOUT)
+
+
+def _not_found(name: str) -> RunnerOutput:
+    return RunnerOutput(f"{SENTINEL_NOT_FOUND} {name}", CAUSE_TOOL_NOT_FOUND)
+
+
+def _os_error(exc: OSError) -> RunnerOutput:
+    return RunnerOutput(f"{SENTINEL_OS_ERROR} {exc}", CAUSE_OS_ERROR)
+
+
+def _kill_group_sync(proc: subprocess.Popen[str]) -> None:
+    """Kill the whole process group (POSIX) or tree (Windows) of `proc`, best effort."""
+    if sys.platform == "win32":
+        try:
+            subprocess.run(  # nosec B603 B607
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        try:
+            proc.kill()
+        except OSError:
+            pass
 
 
 def run_cmd(
@@ -80,10 +143,15 @@ def run_cmd(
     *,
     env: dict[str, str] | None = None,
 ) -> tuple[int, str, float]:
-    """Execute a command and capture combined stdout/stderr."""
+    """Execute a command and capture combined stdout/stderr.
+
+    On a timeout the whole process group is killed (not only the direct child) and
+    the pipe is read for a bounded time, so a grandchild that keeps the pipe open
+    cannot hold the caller past the timeout (SAR-04).
+    """
     start = time.perf_counter()
     try:
-        completed = subprocess.run(  # nosec B603
+        proc = subprocess.Popen(  # nosec B603
             _resolve_argv(cmd),
             cwd=cwd,
             stdout=subprocess.PIPE,
@@ -91,24 +159,30 @@ def run_cmd(
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=timeout,
-            check=False,
             env=env,
+            start_new_session=sys.platform != "win32",
         )
-        duration = time.perf_counter() - start
-        return completed.returncode, completed.stdout or "", duration
-    except subprocess.TimeoutExpired as exc:
-        duration = time.perf_counter() - start
-        output = exc.output
-        if isinstance(output, bytes):
-            output = output.decode("utf-8", errors="replace")
-        return 124, _timed_out(output or ""), duration
     except FileNotFoundError:
-        duration = time.perf_counter() - start
-        return 127, f"{SENTINEL_NOT_FOUND} {cmd[0]}", duration
+        return 127, _not_found(cmd[0]), time.perf_counter() - start
     except OSError as exc:
-        duration = time.perf_counter() - start
-        return 1, f"{SENTINEL_OS_ERROR} {exc}", duration
+        return 1, _os_error(exc), time.perf_counter() - start
+    try:
+        stdout, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        partial = exc.output
+        if isinstance(partial, bytes):
+            partial = partial.decode("utf-8", errors="replace")
+        _kill_group_sync(proc)
+        try:
+            more, _ = proc.communicate(timeout=_DRAIN_GRACE_SECONDS)
+            partial = (partial or "") + (more or "")
+        except subprocess.TimeoutExpired:
+            pass
+        return 124, _timed_out(partial or ""), time.perf_counter() - start
+    except BaseException:
+        _kill_group_sync(proc)
+        raise
+    return proc.returncode, RunnerOutput(stdout or ""), time.perf_counter() - start
 
 
 def summarize_tail(output: str, lines: int = 80) -> str:
@@ -201,7 +275,15 @@ def make_command_result(
     skipped: bool = False,
     skip_reason: str = "",
 ) -> CommandResult:
-    """Build a CommandResult from raw execution data."""
+    """Build a CommandResult from raw execution data.
+
+    `output` normally comes from the runner as a `RunnerOutput`; its tag becomes
+    `CommandResult.runner_cause`. A plain `str` leaves `runner_cause` as `None`
+    (unknown), and `core/failures.execution_cause` then falls back to the sentinel
+    text, as it did before.
+    """
+    runner_cause = output.execution_cause if isinstance(output, RunnerOutput) else None
+    output = str(output)
     warnings: list[Issue] = []
     errors: list[Issue] = []
     inconclusive_reason = ""
@@ -226,14 +308,19 @@ def make_command_result(
         skipped=skipped,
         skip_reason=skip_reason,
         inconclusive_reason=inconclusive_reason,
+        runner_cause=None if skipped else runner_cause,
     )
 
 
 async def _terminate_process(proc: asyncio.subprocess.Process) -> None:
-    """Terminate a process group and wait for the process to exit."""
-    if proc.returncode is not None:
-        return
+    """Terminate the whole process group (POSIX) or tree (Windows) of `proc`.
 
+    The group is signalled even when the leader has already exited: a daemonised
+    grandchild keeps running (and keeps the output pipe open) after its parent is
+    gone, and it is the group, not the leader, that must end (SAR-04).
+    گروه پردازش حتی وقتی leader قبلاً خارج شده هم سیگنال می‌گیرد؛ نوه‌ی daemon پس از
+    مرگ والد زنده می‌ماند و لوله را باز نگه می‌دارد.
+    """
     # `sys.platform` (not `os.name`) on purpose: mypy narrows on it, so the
     # POSIX-only `os.killpg` / `signal.SIGKILL` are not type-checked on
     # Windows, where they do not exist.
@@ -243,19 +330,72 @@ async def _terminate_process(proc: asyncio.subprocess.Process) -> None:
     if sys.platform != "win32":
         try:
             os.killpg(proc.pid, signal.SIGTERM)
-            await asyncio.wait_for(proc.wait(), timeout=2)
-            return
-        except (TimeoutError, ProcessLookupError):
+        except (ProcessLookupError, PermissionError):
             pass
-
+        else:
+            if proc.returncode is None:
+                try:
+                    await asyncio.wait_for(proc.wait(), timeout=2)
+                except TimeoutError:
+                    pass
+            else:
+                await asyncio.sleep(0.2)
         try:
             os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
     else:
-        proc.kill()
+        await _taskkill_tree(proc)
 
-    await proc.wait()
+    if proc.returncode is None:
+        await proc.wait()
+
+
+async def _taskkill_tree(proc: asyncio.subprocess.Process) -> None:
+    """Windows: end `proc` and its descendants (`taskkill /T /F`), then the process.
+
+    Only descendants still linked to a live parent are reached; a Job Object would
+    be needed to also catch orphans, which is a recorded limit (PLATFORM-UNVERIFIED).
+    فقط فرزندانی که هنوز به والد زنده وصل‌اند گرفته می‌شوند؛ برای یتیم‌ها Job Object لازم است.
+    """
+    if proc.returncode is None:
+        try:
+            killer = await asyncio.create_subprocess_exec(
+                "taskkill",
+                "/PID",
+                str(proc.pid),
+                "/T",
+                "/F",
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            await asyncio.wait_for(killer.wait(), timeout=10)
+        except (OSError, TimeoutError):
+            pass
+    if proc.returncode is None:
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
+
+
+async def _finish_drain(task: asyncio.Task[bytes]) -> bytes:
+    """The output read so far, waiting a bounded time for the pipe to close.
+
+    If a process outside the killed group still holds the pipe, the task is
+    cancelled and the partial output is lost rather than the caller hanging.
+    """
+    try:
+        return await asyncio.wait_for(
+            asyncio.shield(task), timeout=_DRAIN_GRACE_SECONDS
+        )
+    except TimeoutError:
+        task.cancel()
+        try:
+            await task
+        except (asyncio.CancelledError, Exception):
+            pass
+        return b""
 
 
 # --- Limits on external commands (AGENTS.md 5.73) ---------------------------------
@@ -397,26 +537,26 @@ async def _run_cmd(
             )
         except TimeoutError:
             await _terminate_process(proc)
-            stdout = await communicate_task
+            stdout = await _finish_drain(communicate_task)
             output = stdout.decode("utf-8", errors="replace") if stdout else ""
             return 124, _timed_out(output), time.perf_counter() - start
         except asyncio.CancelledError:
             await _terminate_process(proc)
             if communicate_task is not None:
-                await communicate_task
+                await _finish_drain(communicate_task)
             raise
 
         output = stdout.decode("utf-8", errors="replace") if stdout else ""
         return (
             proc.returncode if proc.returncode is not None else 1,
-            output,
+            RunnerOutput(output),
             time.perf_counter() - start,
         )
     except FileNotFoundError:
-        return 127, f"{SENTINEL_NOT_FOUND} {cmd[0]}", time.perf_counter() - start
+        return 127, _not_found(cmd[0]), time.perf_counter() - start
     except OSError as exc:
         if proc is not None:
             await _terminate_process(proc)
         if communicate_task is not None and not communicate_task.done():
-            await communicate_task
-        return 1, f"{SENTINEL_OS_ERROR} {exc}", time.perf_counter() - start
+            await _finish_drain(communicate_task)
+        return 1, _os_error(exc), time.perf_counter() - start

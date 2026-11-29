@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from sarand.progress import console
 from sarand.rust_bridge import RUST_CORE_AVAILABLE
-from sarand.userconfig import get_config_path, load_persisted_config
+from sarand.userconfig import get_config_path, persisted_output_dir
 from sarand.utils.installation import (
     installation_info,
     other_sarand_executables,
@@ -637,8 +637,7 @@ def collect_checks() -> list[DoctorCheck]:
 
     checks.extend(_installation_checks())
 
-    persisted = load_persisted_config()
-    output_dir = persisted.get("output_dir")
+    output_dir = persisted_output_dir()
     checks.append(
         DoctorCheck(
             name="Persisted config",

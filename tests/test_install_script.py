@@ -358,3 +358,25 @@ def test_the_install_is_forced_so_the_old_command_link_is_replaced() -> None:
         if not line.lstrip().startswith("#")
     ]
     assert any('pipx install --force "$SCRIPT_DIR"' in line for line in commands)
+
+
+def test_sar15_a_signal_between_the_state_and_the_move_keeps_the_current_install() -> (
+    None
+):
+    """The state is set before the move (SAR-15): if the signal arrives then, the
+    backup does not exist yet and the installation in place must survive."""
+    with tempfile.TemporaryDirectory() as tmp:
+        result, marker, backup_left, _ = _run_snippet(
+            Path(tmp), "STATE=aside; interrupted"
+        )
+
+    assert result.returncode == 130
+    assert marker == "old"
+    assert backup_left is False
+
+
+def test_sar15_the_trap_also_covers_hangup() -> None:
+    text = _SCRIPT.read_text(encoding="utf-8")
+
+    assert "trap interrupted INT TERM HUP" in text
+    assert "trap - INT TERM HUP" in text

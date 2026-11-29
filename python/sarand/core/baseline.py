@@ -58,6 +58,7 @@ from sarand.core.finding_identity import (
     failure_id,
     finding_id,
 )
+from sarand.core.secrets import looks_like_secret_path
 from sarand.models.results import CommandResult, Failure
 
 COMPARISON_SCHEMA = 1
@@ -299,7 +300,7 @@ def current_view(
                 (GROUP_SECURITY, security_results),
             )
         ),
-        scanned_files=frozenset(included_files) | frozenset(excluded_secret_files),
+        scanned_files=_content_scanned(included_files, excluded_secret_files),
         skipped_files=frozenset(skipped_files),
         source="current",
         conditions=None if critical_ids is None else frozenset(critical_ids),
@@ -346,8 +347,61 @@ def _text(item: Mapping[str, Any], key: str, where: str) -> str:
     return value
 
 
+_INTEGER_TEXT = re.compile(r"^-?[0-9]+$")
+
+
+def _integer(item: Mapping[str, Any], key: str, where: str, default: int = 0) -> int:
+    """An integer field: a missing key gives `default`; `null`, a list, an object, a
+    float or free text is a malformed reference (SAR-20), never a `TypeError`."""
+    value = item.get(key, default)
+    if isinstance(value, bool):
+        raise BaselineReferenceError(
+            PROBLEM_INVALID, f"{where} has a non-integer `{key}`"
+        )
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and _INTEGER_TEXT.match(value.strip()):
+        return int(value)
+    raise BaselineReferenceError(PROBLEM_INVALID, f"{where} has a non-integer `{key}`")
+
+
+def _strings(item: Mapping[str, Any], key: str, where: str) -> list[str]:
+    """A list-of-text field; a missing key is empty, anything but a list is malformed."""
+    value = item.get(key, [])
+    if not isinstance(value, list):
+        raise BaselineReferenceError(PROBLEM_INVALID, f"{where} has a non-list `{key}`")
+    return [str(entry) for entry in value]
+
+
+def _content_scanned(
+    included: Iterable[str], excluded_secret_files: Iterable[str]
+) -> frozenset[str]:
+    """The files whose content was really scanned for secrets.
+
+    A credential-shaped file excluded by its NAME (`.env`, `id_rsa`, ...) is never
+    opened by the content scan, so it must not count as scanned: its old finding
+    would otherwise be reported `fixed` without any check (SAR-02). A file excluded
+    because its content was flagged was scanned, and stays in.
+    """
+    return frozenset(str(p) for p in included) | frozenset(
+        str(p) for p in excluded_secret_files if not looks_like_secret_path(str(p))
+    )
+
+
 def read_report_view(data: Any) -> FindingsView:
-    """The findings view of a parsed JSON report. Raises `BaselineReferenceError`."""
+    """The findings view of a parsed JSON report. Raises `BaselineReferenceError`
+    (and nothing else): a field of the wrong type is a malformed reference."""
+    try:
+        return _read_report_view(data)
+    except BaselineReferenceError:
+        raise
+    except (TypeError, ValueError, AttributeError, KeyError, RecursionError) as exc:
+        raise BaselineReferenceError(
+            PROBLEM_INVALID, f"the reference is malformed ({type(exc).__name__}: {exc})"
+        ) from exc
+
+
+def _read_report_view(data: Any) -> FindingsView:
     if not isinstance(data, Mapping):
         raise BaselineReferenceError(
             PROBLEM_INVALID, "the reference is not a JSON object"
@@ -364,8 +418,8 @@ def read_report_view(data: Any) -> FindingsView:
                 category=_text(item, "category", f"failures[{index}]"),
                 cause=str(item.get("cause", "exit_code")),
                 subject=str(item.get("subject", "")),
-                returncode=int(item.get("returncode", 0)),
-                signals=tuple(str(s) for s in item.get("signals", [])),
+                returncode=_integer(item, "returncode", f"failures[{index}]"),
+                signals=tuple(_strings(item, "signals", f"failures[{index}]")),
             )
             failures[failure_id(failure)] = _failure_item(failure, failure_id(failure))
 
@@ -379,8 +433,8 @@ def read_report_view(data: Any) -> FindingsView:
                 _text(item, "package", where),
                 str(item.get("version", "")),
                 item.get("severity") if isinstance(item.get("severity"), str) else None,
-                (str(v) for v in item.get("fixed_versions", [])),
-                (str(s) for s in item.get("sources", [])),
+                _strings(item, "fixed_versions", where),
+                _strings(item, "sources", where),
             )
             advisories[entry["id"]] = entry
 
@@ -406,7 +460,7 @@ def read_report_view(data: Any) -> FindingsView:
                 state = check_state(
                     CommandResult(
                         kind=kind,
-                        returncode=int(item.get("returncode", 0)),
+                        returncode=_integer(item, "returncode", f"{key}[{index}]"),
                         summary=str(item.get("summary", "")),
                         raw_output=str(item.get("raw_output", "")),
                         skipped=bool(item.get("skipped", False)),
@@ -441,8 +495,9 @@ def read_report_view(data: Any) -> FindingsView:
         advisories=advisories,
         secrets=_secret_items(pairs),
         check_states=check_states,
-        scanned_files=frozenset(str(p) for p in _list(data, "included_files"))
-        | frozenset(str(p) for p in _list(data, "excluded_secret_files")),
+        scanned_files=_content_scanned(
+            _list(data, "included_files"), _list(data, "excluded_secret_files")
+        ),
         skipped_files=frozenset(skipped),
         conditions=conditions,
     )

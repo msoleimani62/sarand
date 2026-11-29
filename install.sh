@@ -76,16 +76,23 @@ export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-180}"
 restore_previous() {
     case "$STATE" in
     aside)
-        rm -rf "$PIPX_VENV_DIR"
-        mv "$BACKUP_DIR" "$PIPX_VENV_DIR"
-        echo "==> The previous installation was restored -- nothing was lost."
+        # The state is set BEFORE the move, so the backup may not exist yet if the
+        # signal came in between: then there is nothing to restore and the
+        # current installation must stay.
+        # حالت قبل از جابه‌جایی تنظیم می‌شود؛ اگر پشتیبان هنوز نیست چیزی برای
+        # برگرداندن نیست و نصب فعلی باید بماند.
+        if [ -e "$BACKUP_DIR" ]; then
+            rm -rf "$PIPX_VENV_DIR"
+            mv "$BACKUP_DIR" "$PIPX_VENV_DIR"
+            echo "==> The previous installation was restored -- nothing was lost."
+        fi
         ;;
     fresh)
         rm -rf "$PIPX_VENV_DIR"
         ;;
     esac
     STATE=idle
-    if [ "$LEGACY_STATE" = aside ]; then
+    if [ "$LEGACY_STATE" = aside ] && [ -e "$LEGACY_BACKUP_DIR" ]; then
         rm -rf "$LEGACY_VENV_DIR"
         mv "$LEGACY_BACKUP_DIR" "$LEGACY_VENV_DIR"
         echo "==> The installation under the old name (sarand) was restored."
@@ -104,7 +111,7 @@ interrupted() {
 }
 
 main() {
-    trap interrupted INT TERM
+    trap interrupted INT TERM HUP
 
     echo "==> sarand installer/upgrader"
     echo "==> Source: $SCRIPT_DIR"
@@ -122,8 +129,8 @@ main() {
         echo "==> An installation under the old name (sarand) was found -- setting it"
         echo "    aside; it is removed only after the new one is built."
         rm -rf "$LEGACY_BACKUP_DIR"
-        mv "$LEGACY_VENV_DIR" "$LEGACY_BACKUP_DIR"
         LEGACY_STATE=aside
+        mv "$LEGACY_VENV_DIR" "$LEGACY_BACKUP_DIR"
     fi
 
     # Set the previous installation aside. Moving the directory works even
@@ -135,8 +142,8 @@ main() {
     if [ -e "$PIPX_VENV_DIR" ]; then
         echo "==> Previous installation found -- setting it aside while the new one is built..."
         rm -rf "$BACKUP_DIR"
-        mv "$PIPX_VENV_DIR" "$BACKUP_DIR"
         STATE=aside
+        mv "$PIPX_VENV_DIR" "$BACKUP_DIR"
     else
         if command -v sarand >/dev/null 2>&1; then
             echo "==> A 'sarand' command exists on PATH but wasn't installed via pipx"
@@ -165,7 +172,7 @@ main() {
         sleep "$RETRY_DELAY"
     done
 
-    trap - INT TERM
+    trap - INT TERM HUP
     rm -rf "$BACKUP_DIR"
     STATE=idle
     if [ "$LEGACY_STATE" = aside ]; then

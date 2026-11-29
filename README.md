@@ -535,7 +535,7 @@ Run the second command again with no options for the next chunk. State is kept i
 
 ### Device storage and environment audit
 
-`python3 -m sarand.device_report.command` is a separate, **read-only** tool. It scans a whole device, not one project, for space hogs, duplicate and stale files, build caches, package-manager footprints and Android/Termux environment details, and writes one Markdown report as evidence for a cleanup decision. It never deletes, moves, changes or installs anything.
+`python3 -m sarand.device_report.command` is a separate, **read-only** tool. It scans a whole device, not one project, for space hogs, duplicate and stale files, build caches, package-manager footprints and Android/Termux environment details, and writes one Markdown report as evidence for a cleanup decision. It never deletes, moves, changes or installs anything. The only environment variables it writes are `SHELL`, `USER` and, on Kali/proot, variables whose names start with `PROOT`, `TERMUX`, `PREFIX` or `ANDROID`; names that look like secrets and credentials inside URLs are redacted.
 
 ```bash
 python3 -m sarand.device_report.command --full -o ~/device-report.md

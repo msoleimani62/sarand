@@ -28,10 +28,15 @@ from typing import Any
 
 from filelock import FileLock, Timeout
 
+from sarand.utils.fs import atomic_write_text
+
 from . import chunker, protocol
 
 DEFAULT_SOURCE_FILE = Path("README.md")
 STATE_DIR = Path(".sarand-rc")
+# Directories this subsystem creates are private to the user (files are 0o600).
+# پوشه‌هایی که این زیرسیستم می‌سازد فقط برای کاربر است.
+_PRIVATE_DIR_MODE = 0o700
 
 STATE_VERSION = 4  # bumped: added session_id for the RC protocol layer
 
@@ -214,7 +219,7 @@ def load_state(
     try:
         raw = paths.state_file.read_text(encoding="utf-8")
         state = json.loads(raw)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         print(f"ERROR: invalid collector state: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
 
@@ -249,27 +254,18 @@ def save_state(
     lines: list[str] | None = None,
 ) -> None:
     validate_state(state, lines)
-    paths.state_file.parent.mkdir(parents=True, exist_ok=True)
+    paths.state_file.parent.mkdir(parents=True, exist_ok=True, mode=_PRIVATE_DIR_MODE)
 
-    temporary = paths.state_file.with_name(f"{paths.state_file.name}.{os.getpid()}.tmp")
-
+    # Private (0o600) whatever the umask: the state names the source and its
+    # position, and is replaced atomically (SAR-13).
+    # مجوز خصوصی (0o600) مستقل از umask، و جایگزینی اتمیک.
     try:
-        temporary.write_text(
-            json.dumps(
-                state,
-                indent=2,
-                ensure_ascii=False,
-            )
-            + "\n",
-            encoding="utf-8",
+        atomic_write_text(
+            paths.state_file,
+            json.dumps(state, indent=2, ensure_ascii=False) + "\n",
+            private=True,
         )
-        os.replace(temporary, paths.state_file)
     except OSError as exc:
-        try:
-            temporary.unlink(missing_ok=True)
-        except OSError:
-            pass
-
         print(
             f"ERROR: unable to save collector state: {exc}",
             file=sys.stderr,
@@ -361,23 +357,13 @@ def write_chunk(
     chunk: int,
     content: str,
 ) -> Path:
-    paths.chunk_dir.mkdir(parents=True, exist_ok=True)
+    paths.chunk_dir.mkdir(parents=True, exist_ok=True, mode=_PRIVATE_DIR_MODE)
 
     path = paths.chunk_dir / f"block-{block}-chunk-{chunk}.txt"
-    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
 
     try:
-        temporary.write_text(
-            content,
-            encoding="utf-8",
-        )
-        os.replace(temporary, path)
+        atomic_write_text(path, content, private=True)
     except OSError as exc:
-        try:
-            temporary.unlink(missing_ok=True)
-        except OSError:
-            pass
-
         print(
             f"ERROR: unable to write chunk file: {exc}",
             file=sys.stderr,

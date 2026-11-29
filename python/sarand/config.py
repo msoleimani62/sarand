@@ -13,7 +13,7 @@ from sarand.constants import (
     MAX_TREE_DEPTH,
     MAX_TREE_ENTRIES,
 )
-from sarand.userconfig import load_persisted_config
+from sarand.userconfig import persisted_output_dir
 from sarand.utils.fs import default_output_name
 
 
@@ -40,7 +40,7 @@ def resolve_output_dir(cli_value: str | None) -> Path:
     if env_value:
         return Path(env_value).expanduser().resolve()
 
-    persisted = load_persisted_config().get("output_dir")
+    persisted = persisted_output_dir()
     if persisted:
         return Path(persisted).expanduser().resolve()
 

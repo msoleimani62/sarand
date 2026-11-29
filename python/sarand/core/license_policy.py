@@ -228,28 +228,140 @@ def load_policy(root: Path) -> LicensePolicy | None:
         raise PolicyError(f"{POLICY_FILENAME}: {exc}") from exc
 
 
+_TOKEN = re.compile(r"\(|\)|[^\s()]+")
+_MAX_ALTERNATIVES = 256
+
+
+class _NotSpdx(ValueError):
+    """The text is not a (supported) SPDX expression; it stays one opaque entry."""
+
+
+class _SpdxParser:
+    """Recursive-descent parser for an SPDX license expression, evaluated to DNF.
+
+    Grammar (operators are matched case-insensitively, as before):
+
+        expression := and-term ("OR" and-term)*
+        and-term   := with-term ("AND" with-term)*
+        with-term  := primary ["WITH" exception-id]
+        primary    := license-id | "(" expression ")"
+
+    AND binds tighter than OR, parentheses group, and the result is a list of
+    OR-alternatives, each an AND-ed list of ids (disjunctive normal form), so
+    `(MIT OR Apache-2.0) AND GPL-3.0-only` is `[[MIT, GPL-3.0-only],
+    [Apache-2.0, GPL-3.0-only]]` and never lets MIT alone pass (SAR-05).
+    تقدم: AND قوی‌تر از OR، پرانتز گروه‌بندی می‌کند، و نتیجه DNF است.
+    """
+
+    def __init__(self, text: str) -> None:
+        self._tokens = _TOKEN.findall(text)
+        self._pos = 0
+
+    def parse(self) -> list[list[str]]:
+        if not self._tokens:
+            raise _NotSpdx("empty")
+        result = self._expression()
+        if self._pos != len(self._tokens):
+            raise _NotSpdx("unexpected trailing token")
+        return result
+
+    def _peek(self) -> str | None:
+        return self._tokens[self._pos] if self._pos < len(self._tokens) else None
+
+    def _take(self) -> str:
+        token = self._tokens[self._pos]
+        self._pos += 1
+        return token
+
+    def _is_operator(self, word: str) -> bool:
+        token = self._peek()
+        return token is not None and token.upper() == word
+
+    def _expression(self) -> list[list[str]]:
+        alternatives = self._and_term()
+        while self._is_operator("OR"):
+            self._take()
+            alternatives = _dedupe([*alternatives, *self._and_term()])
+            if len(alternatives) > _MAX_ALTERNATIVES:
+                raise _NotSpdx("too many alternatives")
+        return alternatives
+
+    def _and_term(self) -> list[list[str]]:
+        alternatives = self._with_term()
+        while self._is_operator("AND"):
+            self._take()
+            right = self._with_term()
+            alternatives = _dedupe(
+                [_merge(left, other) for left in alternatives for other in right]
+            )
+            if len(alternatives) > _MAX_ALTERNATIVES:
+                raise _NotSpdx("too many alternatives")
+        return alternatives
+
+    def _with_term(self) -> list[list[str]]:
+        alternatives = self._primary()
+        if self._is_operator("WITH"):
+            self._take()
+            exception = self._peek()
+            if exception is None or not _SPDX_ID.match(exception):
+                raise _NotSpdx("WITH needs an exception id")
+            if exception.upper() in ("AND", "OR", "WITH"):
+                raise _NotSpdx("WITH needs an exception id")
+            self._take()
+        return alternatives
+
+    def _primary(self) -> list[list[str]]:
+        token = self._peek()
+        if token is None:
+            raise _NotSpdx("expression ends early")
+        if token == "(":
+            self._take()
+            inner = self._expression()
+            if self._peek() != ")":
+                raise _NotSpdx("unclosed parenthesis")
+            self._take()
+            return inner
+        if token == ")" or token.upper() in ("AND", "OR", "WITH"):
+            raise _NotSpdx("operand expected")
+        if not _SPDX_ID.match(token):
+            raise _NotSpdx("not an SPDX id")
+        self._take()
+        return [[_ALIASES.get(token.lower(), token)]]
+
+
+def _merge(left: list[str], right: list[str]) -> list[str]:
+    return [*left, *(item for item in right if item not in left)]
+
+
+def _dedupe(alternatives: list[list[str]]) -> list[list[str]]:
+    seen: set[tuple[str, ...]] = set()
+    unique: list[list[str]] = []
+    for ids in alternatives:
+        key = tuple(ids)
+        if key not in seen:
+            seen.add(key)
+            unique.append(ids)
+    return unique
+
+
 def license_alternatives(expression: str) -> list[list[str]]:
     """Split a license string into OR-alternatives of AND-ed SPDX ids.
 
-    A string that is not a valid SPDX expression ("Some Vendor License")
-    comes back as one opaque alternative holding the whole string.
+    The expression is parsed with the SPDX precedence (see `_SpdxParser`): `AND`
+    binds tighter than `OR` and parentheses are honoured. A string that is not a
+    valid SPDX expression ("Some Vendor License", an unclosed parenthesis, a
+    dangling operator, an empty string) comes back as one opaque alternative holding
+    the whole string. A `WITH` exception is parsed and checked but only the licence
+    id is judged, as before.
     """
     text = expression.strip()
     alias = _ALIASES.get(text.lower())
     if alias:
         return [[alias]]
-    flat = text.replace("(", " ").replace(")", " ").strip()
-    alternatives: list[list[str]] = []
-    for alternative in re.split(r"\s+OR\s+", flat, flags=re.IGNORECASE):
-        ids: list[str] = []
-        for term in re.split(r"\s+AND\s+", alternative.strip(), flags=re.IGNORECASE):
-            license_id = re.split(r"\s+WITH\s+", term.strip(), flags=re.IGNORECASE)[0]
-            license_id = license_id.strip()
-            if not _SPDX_ID.match(license_id):
-                return [[text]]
-            ids.append(_ALIASES.get(license_id.lower(), license_id))
-        alternatives.append(ids)
-    return alternatives
+    try:
+        return _SpdxParser(text).parse()
+    except _NotSpdx:
+        return [[text]]
 
 
 def _matches(patterns: Iterable[str], value: str) -> bool:

@@ -20,6 +20,7 @@ from sarand.progress import status
 from sarand.rust_bridge import RUST_CORE_AVAILABLE
 from sarand.utils.command import run_cmd
 from sarand.utils.logging import get_logger
+from sarand.utils.resources import cap_available_memory
 
 logger = get_logger("environment")
 
@@ -159,7 +160,8 @@ def available_memory_bytes() -> int | None:
     (/proc/meminfo, Windows API, macOS vm_stat).
     """
     reading = _memory_reading()
-    return None if reading is None else reading[0]
+    host = None if reading is None else reading[0]
+    return cap_available_memory(host)
 
 
 def _memory_summary() -> str:

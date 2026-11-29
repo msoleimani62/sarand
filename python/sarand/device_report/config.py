@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from dataclasses import dataclass, field
 from datetime import UTC
 from pathlib import Path
@@ -176,6 +177,34 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _validate_numbers(args: argparse.Namespace) -> None:
+    """Reject numeric options that cannot mean anything (SAR-14).
+
+    Counts and depths must be integers >= 0 (0 keeps its documented meaning:
+    unlimited or no filter); sizes in MB must be finite numbers >= 0. NaN, infinity
+    and negatives were accepted before and crashed later in the report.
+    شمارش‌ها و عمق‌ها عدد صحیح ≥ ۰؛ اندازه‌ها عدد متناهی ≥ ۰. NaN، بی‌نهایت و منفی رد می‌شوند.
+    """
+    for flag, value in (
+        ("--top", args.top),
+        ("--old-days", args.old_days),
+        ("--max-depth", args.max_depth),
+    ):
+        if value is not None and value < 0:
+            raise ValueError(f"{flag} must be 0 or greater (got {value}).")
+    for flag, number in (
+        ("--min-file-size", args.min_file_size),
+        ("--dup-min-size", args.dup_min_size),
+        ("--min-top-space", args.min_top_space),
+    ):
+        if number is None:
+            continue
+        if not math.isfinite(number) or number < 0:
+            raise ValueError(
+                f"{flag} must be a finite number of MB, 0 or greater (got {number})."
+            )
+
+
 def resolve_config(args: argparse.Namespace) -> DeviceReportConfig:
     full = bool(args.full)
     summary_only = bool(args.summary_only)
@@ -204,6 +233,8 @@ def resolve_config(args: argparse.Namespace) -> DeviceReportConfig:
 
         timestamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
         output_file = Path.home() / f"device-report-{timestamp}.md"
+
+    _validate_numbers(args)
 
     top_n = args.top if args.top is not None else (UNLIMITED if full else DEFAULT_TOP_N)
     max_depth = args.max_depth if args.max_depth is not None else UNLIMITED

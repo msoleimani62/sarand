@@ -76,7 +76,7 @@ sarand اصلاً آنالایزر Bazel ندارد؛ taskهای اعلام‌ش
 from __future__ import annotations
 
 import tomllib
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from sarand.core.jvm_workspace import detect_gradle_workspace, detect_maven_workspace
 from sarand.core.node_workspace import detect_node_workspace
@@ -175,9 +175,34 @@ def _resolve_member_pattern(root: Path, pattern: str) -> list[Path]:
     both, e.g. `"crates/*"`); only directories that actually contain a
     `Cargo.toml` count as real members -- a glob can otherwise sweep up
     a non-crate directory that merely matches the pattern.
+
+    Only directories inside `root` count (SAR-21): an absolute pattern, a `..`
+    component and a symlink that leads out of the project are ignored, so a
+    manifest cannot make the report describe (or a glob walk) paths outside the
+    scanned project, and an absolute pattern no longer raises.
+    فقط پوشه‌های داخل `root` شمرده می‌شوند: الگوی مطلق، مؤلفه‌ی `..` و symlinkِ خارج‌شونده
+    نادیده گرفته می‌شوند.
     """
-    candidates = [root / pattern] if "*" not in pattern else list(root.glob(pattern))
-    return [c for c in candidates if c.is_dir() and (c / "Cargo.toml").is_file()]
+    if not pattern or Path(pattern).is_absolute() or PureWindowsPath(pattern).anchor:
+        return []
+    if ".." in pattern.replace("\\", "/").split("/"):
+        return []
+    try:
+        base = root.resolve()
+        candidates = (
+            [root / pattern] if "*" not in pattern else list(root.glob(pattern))
+        )
+    except (OSError, ValueError, NotImplementedError):
+        return []
+    found: list[Path] = []
+    for candidate in candidates:
+        try:
+            inside = candidate.resolve().is_relative_to(base)
+            if inside and candidate.is_dir() and (candidate / "Cargo.toml").is_file():
+                found.append(candidate)
+        except OSError:
+            continue
+    return found
 
 
 def _member_package_name(member_dir: Path) -> str:

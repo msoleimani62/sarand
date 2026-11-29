@@ -68,6 +68,12 @@ class CommandResult:
     # utils/command.detect_inconclusive and AGENTS.md 5.68.
     # غیرخالی وقتی چک audit با کد ۰ تمام شده ولی نتوانسته کارش را تمام کند.
     inconclusive_reason: str = ""
+    # Why the runner could not run the tool: "timeout", "tool_not_found" or
+    # "os_error"; "" when the tool ran and exited; None when unknown (a result not
+    # built from the runner's output). Set from the runner's own tag, never parsed
+    # from the output text (SAR-03). Not part of equality, repr or any report.
+    # علت ناتوانی runner در اجرای ابزار؛ از برچسب خود runner، نه از متن خروجی.
+    runner_cause: str | None = field(default=None, compare=False, repr=False)
 
     @property
     def inconclusive(self) -> bool:

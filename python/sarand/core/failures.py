@@ -116,10 +116,14 @@ def _tool_class(kind: str) -> tuple[str, str] | None:
 def execution_cause(result: CommandResult) -> str:
     """Why the runner could not run the tool, or "" when it ran and exited.
 
-    Recognised only by the runner's own sentinel line together with its exit
-    code (utils/command.py), so a tool that really exits with 124 or 127 is not
-    reported as a timeout or a missing tool.
+    The runner's own tag (`CommandResult.runner_cause`, set from the `RunnerOutput`
+    in utils/command.py) decides, so a tool that prints the sentinel text or exits
+    with 124 or 127 itself is never reported as a timeout or a missing tool (SAR-03).
+    A result without the tag (`None`, built by hand or by an old caller) falls back to
+    the sentinel line together with its exit code.
     """
+    if result.runner_cause is not None:
+        return result.runner_cause
     out = result.raw_output.strip()
     for code, sentinel, cause in EXECUTION_SENTINELS:
         if result.returncode != code:

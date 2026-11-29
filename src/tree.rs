@@ -70,7 +70,15 @@ fn walk(
         let name = entry.file_name().to_string_lossy().to_string();
         lines.push(format!("{prefix}{connector}{name}{suffix}"));
 
-        if is_dir {
+        // A symlink is listed but never entered: its target may lie outside the
+        // project or loop back into it (SAR-17).
+        // symlink نمایش داده می‌شود ولی وارد آن نمی‌شویم.
+        let is_link = path
+            .symlink_metadata()
+            .map(|meta| meta.file_type().is_symlink())
+            .unwrap_or(false);
+
+        if is_dir && !is_link {
             let extension = if is_last { "    " } else { "│   " };
             walk(
                 &path,

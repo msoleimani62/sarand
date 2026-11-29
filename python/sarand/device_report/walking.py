@@ -96,16 +96,27 @@ def walk_pruned(
         yield current, dirnames, filenames
 
 
-def path_size_bytes(path: Path) -> int:
+def path_size_bytes(path: Path, *, exclude_paths: list[str] | None = None) -> int:
     """Recursive size of a file or directory tree, in bytes.
 
     Portable replacement for `du -sb`. A file's own size is counted via
     `os.path.getsize`; unreadable entries are skipped rather than
     aborting the whole sum (matching the original script's
     best-effort, never-fail intent).
+
+    The size is the size of what the report scans: an entry matching
+    `exclude_paths` (itself or anything below it) is not counted, so a directory
+    listed with a size never includes a subtree the user excluded (SAR-07). A file
+    with several hard links is counted once, like `du` (SAR-08); symlinks are not
+    followed and count 0.
+    اندازه‌ی چیزی است که گزارش اسکن می‌کند: مسیرهای exclude شمرده نمی‌شوند و فایلِ
+    دارای چند hard link یک بار شمرده می‌شود (مثل `du`).
     """
+    excludes = exclude_paths or []
     try:
         if path.is_symlink():
+            return 0
+        if is_excluded(path, excludes):
             return 0
         if path.is_file():
             return path.stat().st_size
@@ -115,13 +126,27 @@ def path_size_bytes(path: Path) -> int:
         return 0
 
     total = 0
-    for dirpath, _dirnames, filenames in os.walk(path, onerror=lambda _e: None):
+    seen: set[tuple[int, int]] = set()
+    for dirpath, dirnames, filenames in os.walk(path, onerror=lambda _e: None):
+        current = Path(dirpath)
+        if excludes:
+            dirnames[:] = [
+                n for n in dirnames if not is_excluded(current / n, excludes)
+            ]
         for name in filenames:
-            fp = Path(dirpath) / name
+            fp = current / name
             try:
+                if excludes and is_excluded(fp, excludes):
+                    continue
                 if fp.is_symlink():
                     continue
-                total += fp.stat().st_size
+                info = fp.stat()
+                if info.st_nlink > 1 and info.st_ino:
+                    key = (info.st_dev, info.st_ino)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                total += info.st_size
             except OSError:
                 continue
     return total

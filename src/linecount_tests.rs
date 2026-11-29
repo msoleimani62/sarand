@@ -56,6 +56,21 @@ fn invalid_utf8_does_not_abort_counting() {
 
     let counts = count_lines(&path);
 
+    // The line with the invalid byte is counted (as the Python fallback does).
+    assert_eq!(counts.total, 3);
+    assert_eq!(counts.code, 3);
+
+    fs::remove_file(path).expect("test file must be removable");
+}
+
+#[test]
+fn a_lone_carriage_return_is_not_a_line_break() {
+    let path = temp_path("lone-cr.txt");
+
+    fs::write(&path, b"one\rtwo\r\nthree\n").expect("test file must be writable");
+
+    let counts = count_lines(&path);
+
     assert_eq!(counts.total, 2);
     assert_eq!(counts.code, 2);
 

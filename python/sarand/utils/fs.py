@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
+import stat
+import tempfile
 from pathlib import Path
 
 FORMAT_EXTENSIONS: dict[str, str] = {
@@ -68,3 +71,53 @@ def default_output_name(project_root: Path, output_format: str) -> str:
     slug = slugify_project_name(project_root.name)
     ext = FORMAT_EXTENSIONS.get(output_format, "md")
     return f"sarand-{slug}-report.{ext}"
+
+
+def _default_file_mode() -> int:
+    """The mode a new file gets from the process umask (0o666 minus the umask)."""
+    mask = os.umask(0)
+    os.umask(mask)
+    return 0o666 & ~mask
+
+
+def atomic_write_text(
+    path: Path,
+    text: str,
+    *,
+    private: bool = False,
+    encoding: str = "utf-8",
+) -> None:
+    """Replace `path` with `text` so that a failure never damages the old file.
+
+    The text is written to a temporary file in the same directory, flushed and
+    synced, and only then moved over `path` with `os.replace`; on any error the
+    temporary file is removed and the previous content is untouched. The new file
+    keeps the permissions of the file it replaces, else the umask default, or
+    `0o600` when `private` is set (state that may hold project content). Raises
+    `OSError` like `Path.write_text`.
+
+    نوشتن اتمیک: ابتدا فایل موقت در همان پوشه، سپس `os.replace`؛ در شکست فایل قبلی
+    دست‌نخورده می‌ماند. مجوز فایل قبلی حفظ می‌شود؛ با `private` همیشه `0o600`.
+    """
+    directory = path.parent
+    try:
+        mode = 0o600 if private else stat.S_IMODE(path.stat().st_mode)
+    except OSError:
+        mode = 0o600 if private else _default_file_mode()
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=directory
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding=encoding, newline="") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise

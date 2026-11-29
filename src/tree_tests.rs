@@ -89,3 +89,20 @@ fn reports_hidden_entries_when_max_entries_is_exceeded() {
 
     remove_tree(&root);
 }
+
+#[cfg(unix)]
+#[test]
+fn lists_a_directory_symlink_but_does_not_enter_it() {
+    let outside = temp_dir("tree-symlink-outside");
+    fs::write(outside.join("secret.txt"), b"").expect("file must be writable");
+    let root = temp_dir("tree-symlink-root");
+    std::os::unix::fs::symlink(&outside, root.join("link")).expect("symlink must be creatable");
+
+    let output = build_tree_text(&root, &[], 8, 100);
+
+    assert!(output.contains("link/"));
+    assert!(!output.contains("secret.txt"));
+
+    remove_tree(&root);
+    remove_tree(&outside);
+}
