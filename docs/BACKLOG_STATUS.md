@@ -19,6 +19,10 @@ Latest release: **v0.9.0**. Every released version carries its own number
 in `pyproject.toml`, `Cargo.toml`, `Cargo.lock` and the AUR `PKGBUILD`
 (`scripts/release.py` and `tests/test_distribution.py` enforce it).
 
+**Road to Stable (1.0.0):** the criteria, their state and the steps are in
+`docs/STABLE_RELEASE.md`. Check them at the start of every session; the earliest
+review date is 2026-12-06.
+
 ## Working rules (summary of docs/BACKLOG.md sections 2 to 5)
 
 1. **Evidence first.** Audit the current code (and a realistic fixture or a
