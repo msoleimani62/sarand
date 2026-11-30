@@ -111,8 +111,11 @@ review date is 2026-12-06.
    the files and a `SHA256SUMS` file (AGENTS.md 5.72; seen working with
    v0.7.0). `musllinux` wheels (Alpine) are built since R9a (history 5.80);
    free-threaded Python builds have none and build from the sdist.
-9. **AUR:** the `PKGBUILD` is correct but unpublished; run `updpkgsums` once a
-   release tag exists.
+9. **AUR:** the `PKGBUILD` builds, passes `check()` (2170 tests) and installs in a clean
+   Arch chroot (2026-11-30); run `updpkgsums` after each release tag. It is unpublished
+   because AUR account registration is closed for now (HTTP 503, 2026-11-30); announcements
+   are on aur-general and the Arch news feed. Until then the README documents building
+   from the repository.
 10. **Quick Context -- designed 2026-10-25; R11a and R11b done 2026-10-31,
     R11c done 2026-11-01 (history 5.88 to 5.90). Complete.** The full design and every decision
     are in `docs/QUICK_CONTEXT_DESIGN.md` (history 5.84): R11a frameworks as

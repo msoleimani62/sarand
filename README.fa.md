@@ -332,7 +332,21 @@ pipx ensurepath
 
 ### Arch Linux و AUR
 
-بسته‌ی AUR در وضعیت فعلی این مستندات هنوز منتشر نشده است؛ بنابراین روی نصب از طریق `yay -S sarand` حساب نکنید و از روش `pipx` استفاده کنید.
+بسته‌ی AUR ساخته و آزموده شده است (chroot تمیز Arch، کل مجموعه‌تست و نصب)، ولی هنوز منتشر نشده، چون
+ثبت‌نام حساب AUR فعلاً بسته است؛ پس `yay -S sarand` هنوز کار نمی‌کند. تا زمان انتشار می‌توانید بسته را از
+روی `PKGBUILD` داخل همین مخزن بسازید (به `base-devel` و `git` نیاز دارد) یا از `pipx` استفاده کنید:
+
+<div dir="ltr">
+
+```bash
+git clone https://github.com/msoleimani62/sarand.git
+cd sarand/pkgs/aur
+makepkg -si
+```
+
+</div>
+
+برای حذف دوباره: `sudo pacman -Rns sarand`.
 
 ### نصب برای توسعه
 

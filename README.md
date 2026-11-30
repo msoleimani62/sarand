@@ -242,7 +242,18 @@ pipx ensurepath
 
 ### Arch Linux (AUR)
 
-The AUR package is drafted but not published yet, so `yay -S sarand` does not work today. Use pipx.
+The AUR package is built and tested (a clean Arch chroot, the whole test suite, an install), but it is
+not published yet because AUR account registration is closed for now, so `yay -S sarand` does not work
+today. Until it is published, build the package from the `PKGBUILD` in this repository (it needs
+`base-devel` and `git`), or use pipx:
+
+```bash
+git clone https://github.com/msoleimani62/sarand.git
+cd sarand/pkgs/aur
+makepkg -si
+```
+
+To remove it again: `sudo pacman -Rns sarand`.
 
 ### Development install
 

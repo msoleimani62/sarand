@@ -13,7 +13,7 @@ period.
 | # | Criterion | State | Evidence |
 |---|---|---|---|
 | 1 | Windows runs end a command together with every process it started (Job Object, SAR-04), verified by the Windows CI job | Done | commit `043b2d0`, CI run `46243647971` |
-| 2 | The AUR package builds in a clean chroot on Arch, is published, and `yay -S sarand` installs a working `sarand` | In progress | build, `check()` (2170 passed, 11 skipped) and install verified on the Arch laptop on 2026-11-30; the name `sarand` is free on the AUR; publishing is open |
+| 2 | The AUR package builds in a clean chroot on Arch, is published, and `yay -S sarand` installs a working `sarand` | In progress | build, `check()` (2170 passed, 11 skipped) and install verified on the Arch laptop on 2026-11-30; the name `sarand` is free on the AUR; publishing is blocked because AUR registration is closed (HTTP 503, 2026-11-30) |
 | 3 | v0.9.x has been in use for at least 7 days with no open P1 or P2 defect | Open | v0.9.0 was published on 2026-11-29; earliest review date **2026-12-06** |
 | 4 | The full test suite and the scan benchmark ran on the Dell laptop (Arch, 2 GB RAM) and the numbers are recorded; the decision to keep the Rust core (D3) is closed | Done | 2026-11-30: 2170 passed, 11 skipped in 211 s; the Rust core is 6.0x faster on 10,000 files and 5.8x on this repository (`docs/BACKLOG_STATUS.md`) |
 | 5 | No breaking change to the JSON schema 1.x or to a documented command-line option is planned for the release | Open | `docs/JSON_SCHEMA.md`, `CHANGELOG.md` |

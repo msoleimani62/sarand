@@ -6,6 +6,12 @@ version may include behaviour changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Arch Linux: install from the repository.** The AUR package is built and tested, but AUR
+  account registration is closed for now, so the README (both languages) documents building
+  the package from `pkgs/aur/PKGBUILD` with `makepkg -si` until it is published.
+
 ### Fixed
 
 - **AUR package: `check()` could not import sarand.** The `PKGBUILD` ran pytest from the
