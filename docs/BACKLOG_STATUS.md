@@ -164,8 +164,10 @@ CONTRIBUTING.md; AGENTS.md 5.70) and the Python 3.11 floor of R5 (AGENTS.md
 5.73) and R7 (unreadable paths reported, and the project-only gitignore decision
 D2; AGENTS.md 5.74), R8a (AGENTS.md diet, history moved to `docs/history/`)
 and R8b (`scripts/bench_scan.py`, `.benchmarks/` ignored; history 5.75).
-R8c is delivered too (history 5.76). R8d is delivered too (history 5.77: `docs/BACKLOG.md` is linted). Still
-open: decision D3 once the benchmark numbers of both devices exist. The
+R8c is delivered too (history 5.76). R8d is delivered too (history 5.77: `docs/BACKLOG.md` is linted). Decision D3 is closed (2026-11-30): the Rust core stays. On the Dell laptop (Arch,
+2 CPUs, 2 GB RAM, Python 3.14.10) it scans 10,000 files in 0.41 s against 2.44 s for
+the Python fallback (6.0x; peak RSS 65.3 against 46.2 MiB) and this repository in
+0.047 s against 0.276 s (5.8x), with identical file lists. The
 actions are pinned to SHAs (R8e, then R8f, history 5.78 and 5.79); v0.7.0 is
 released; D1 (Python 3.10) was closed by its 3.11 floor and D4 (musllinux
 wheels) by R9a (history 5.80).
