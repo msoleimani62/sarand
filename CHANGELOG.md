@@ -8,6 +8,12 @@ version may include behaviour changes.
 
 ### Fixed
 
+- **AUR package: `check()` could not import sarand.** The `PKGBUILD` ran pytest from the
+  unpacked source, where the package is not importable (127 collection errors in a clean
+  chroot). It now tests the built wheel, installed into a scratch root, so the compiled
+  Rust core is exercised too; `prepare()` fetches the crates from `Cargo.lock` and
+  `git` is a check dependency.
+
 - **Windows: a command and every process it started end together (SAR-04).** Each
   command now runs in its own Job Object, so a timeout or a cancellation also ends
   orphaned grandchildren, which `taskkill /T` could not reach. When a job cannot

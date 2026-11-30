@@ -20,9 +20,19 @@ makedepends=(
     'python-installer'
     'python-wheel'
 )
-checkdepends=('python-pytest')
+checkdepends=('python-pytest' 'git')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/msoleimani62/sarand/archive/v$pkgver.tar.gz")
 sha256sums=('SKIP')
+
+prepare() {
+    cd "$pkgname-$pkgver"
+    # Download the Rust crates named in Cargo.lock up front, so build() works from
+    # the lock file and a stale lock fails here, not half way through the build.
+    #
+    # crateهای Rust که در Cargo.lock آمده‌اند از ابتدا دانلود می‌شوند تا build()
+    # از روی فایل قفل کار کند و قفل کهنه همین‌جا شکست بخورد.
+    cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
 
 build() {
     cd "$pkgname-$pkgver"
@@ -38,24 +48,23 @@ build() {
 
 check() {
     cd "$pkgname-$pkgver"
-    # The Rust core (sarand._core) isn't importable yet at this point --
-    # only the wheel built above has it, and it's not installed into this
-    # environment. sarand's own test suite is written to fall back to a
-    # pure-Python scan path whenever the compiled extension is absent
-    # (see AGENTS.md's Rust/Python parity tests), so the full suite still
-    # runs meaningfully here. Tests for tools this chroot doesn't have
-    # (npm, cargo-audit, mvn, ...) skip cleanly by design -- see any
-    # `..._skips_cleanly_without_...` test.
+    # Test the INSTALLED package, not the unpacked source: the importable package
+    # lives under python/ in the source tree and only the wheel built above has the
+    # compiled Rust core (sarand._core). The wheel is unpacked into a scratch root
+    # and put on PYTHONPATH, so the whole suite runs against exactly what package()
+    # will install. Tests for tools this chroot does not have (npm, mvn, ...) skip
+    # cleanly by design.
     #
-    # هسته‌ی Rust (sarand._core) در این مرحله هنوز import‌پذیر نیست --
-    # فقط wheel ساخته‌شده‌ی بالا آن را دارد و در این محیط نصب نشده.
-    # مجموعه‌تست‌های خودِ sarand طوری نوشته شده‌اند که وقتی extension
-    # کامپایل‌شده موجود نباشد به مسیر اسکن خالص‌پایتونی برگردند (تست‌های
-    # تطابق Rust/Python در AGENTS.md را ببینید)، پس کل suite همچنان
-    # معنادار اینجا اجرا می‌شود. تست‌های ابزارهایی که این chroot ندارد
-    # (npm، cargo-audit، mvn، ...) عمداً و تمیز skip می‌شوند -- هر تست
-    # `..._skips_cleanly_without_...` را ببینید.
-    python -m pytest -q -k 'not rust_bridge'
+    # بسته‌ی نصب‌شده تست می‌شود نه سورس باز‌شده: بسته‌ی قابل import در سورس زیر
+    # python/ است و فقط wheel ساخته‌شده‌ی بالا هسته‌ی Rust (sarand._core) را دارد.
+    # wheel در یک ریشه‌ی موقت باز و روی PYTHONPATH گذاشته می‌شود تا کل suite دقیقاً
+    # روی چیزی اجرا شود که package() نصب می‌کند. تست ابزارهایی که این chroot
+    # ندارد (npm، mvn، ...) عمداً و تمیز skip می‌شوند.
+    local test_root="$srcdir/test-install"
+    local site_packages
+    python -m installer --destdir="$test_root" dist/*.whl
+    site_packages="$(python -c 'import sysconfig; print(sysconfig.get_path("platlib"))')"
+    PYTHONPATH="$test_root$site_packages" python -m pytest -q -p no:cacheprovider
 }
 
 package() {
