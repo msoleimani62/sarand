@@ -4,7 +4,7 @@
 
 sarand left the alpha stage with v0.9.0 (PyPI status `4 - Beta`). On 2026-11-29 the
 owner agreed that the next status step, `5 - Production/Stable` with version
-`1.0.0`, is taken only when every criterion below is met. Nothing here is a date
+`1.0.0`, is taken only when every criterion marked as a gate is met (criterion 2 is a tracked follow-up since 2026-11-30, see Decision history). Nothing here is a date
 promise: the criteria decide, and the earliest review date only protects the soak
 period.
 
@@ -13,7 +13,7 @@ period.
 | # | Criterion | State | Evidence |
 |---|---|---|---|
 | 1 | Windows runs end a command together with every process it started (Job Object, SAR-04), verified by the Windows CI job | Done | commit `043b2d0`, CI run `46243647971` |
-| 2 | The AUR package builds in a clean chroot on Arch, is published, and `yay -S sarand` installs a working `sarand` | In progress | build, `check()` (2170 passed, 11 skipped) and install verified on the Arch laptop on 2026-11-30; the name `sarand` is free on the AUR; publishing is blocked because AUR registration is closed (HTTP 503, 2026-11-30) |
+| 2 | The AUR package builds in a clean chroot on Arch, is published, and `yay -S sarand` installs a working `sarand` | BLOCKED_EXTERNAL (follow-up, not a gate) | build, `check()` (2170 passed, 11 skipped) and install verified on the Arch laptop on 2026-11-30; the name `sarand` is free; publishing is blocked because AUR registration is closed (HTTP 503, 2026-11-30); not COMPLETED |
 | 3 | v0.9.x has been in use for at least 7 days with no open P1 or P2 defect | Open | v0.9.0 was published on 2026-11-29; earliest review date **2026-12-06** |
 | 4 | The full test suite and the scan benchmark ran on the Dell laptop (Arch, 2 GB RAM) and the numbers are recorded; the decision to keep the Rust core (D3) is closed | Done | 2026-11-30: 2170 passed, 11 skipped in 211 s; the Rust core is 6.0x faster on 10,000 files and 5.8x on this repository (`docs/BACKLOG_STATUS.md`) |
 | 5 | No breaking change to the JSON schema 1.x or to a documented command-line option is planned for the release | Open | `docs/JSON_SCHEMA.md`, `CHANGELOG.md` |
@@ -37,3 +37,26 @@ period.
   (SAR-07): the size is defined as the size of what is scanned.
 - A child spawned in the first instant before a process joins its Windows job is not
   covered (`docs/AUDIT_REMEDIATION_SAR.md`).
+
+## Decision history
+
+- 2026-11-29: the owner agreed criteria 1 to 6. Criterion 2 required the AUR package to be
+  published.
+- 2026-11-30: AUR account registration was closed (HTTP 503, "temporarily", announcements on
+  aur-general and the Arch news feed, no scripted retries). The owner decided that Stable
+  does not wait for it: the AUR is a distribution channel controlled by a third party, while
+  the build, the tests and the install are verified. The goal is **not** dropped: criterion 2
+  keeps its wording, its state is `BLOCKED_EXTERNAL` (never `COMPLETED` before the package is
+  published) and it is a tracked follow-up below. Until then the README documents building
+  from the repository with `makepkg -si`; no unsigned binary package is published.
+- No change to code, version or release history was made because of this decision.
+- 2026-12-06 is only the earliest moment criterion 3 (7 days of use) can be met. It is not
+  the release date of Stable.
+
+## Follow-ups (tracked, not gates)
+
+- **AUR publication: BLOCKED_EXTERNAL.** Trigger: registration reopens (watch aur-general and
+  the Arch news feed). Steps: register, add an SSH key, clone
+  `ssh://aur@aur.archlinux.org/sarand.git`, use the branch `master`, push `PKGBUILD` and
+  `.SRCINFO` (checksum from `updpkgsums` after the tag), check `yay -S sarand`, update the
+  README Arch section, then mark criterion 2 `COMPLETED`.

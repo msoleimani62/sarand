@@ -8,6 +8,11 @@ version may include behaviour changes.
 
 ### Changed
 
+- **Documentation: finished prompts and reports archived.** The audit prompt, the R13 and
+  R14 completion and gate reports and the R14-A evaluation data left the tree; they stay
+  readable at the git tag `v0.9.0` and are listed in `docs/ARCHIVED_DOCS.md`. Design
+  records cited by code and tests stay. `docs/STABLE_RELEASE.md` records that AUR
+  publication is `BLOCKED_EXTERNAL` and a tracked follow-up, not a Stable gate.
 - **Arch Linux: install from the repository.** The AUR package is built and tested, but AUR
   account registration is closed for now, so the README (both languages) documents building
   the package from `pkgs/aur/PKGBUILD` with `makepkg -si` until it is published.

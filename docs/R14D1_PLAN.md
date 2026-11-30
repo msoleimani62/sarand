@@ -1,5 +1,7 @@
 # R14-D1: plan for the findings baseline and the structural baseline
 
+> Documents named below that are no longer in the tree were archived at the git tag `v0.9.0`; see `docs/ARCHIVED_DOCS.md`.
+
 Status: plan, written 2026-11-21 after the owner's decision on the scope of D1. Nothing
 described here is implemented yet. Each part is marked with the slice that builds it.
 

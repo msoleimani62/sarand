@@ -157,7 +157,7 @@ AUR account.
 ### Audit remediation (started 2026-10-15)
 
 The audit of v0.6.19 and its eight rounds are written in
-`docs/AUDIT_FIX_PROMPT.md`. Round R1 (secrets: wider filename and content
+`docs/AUDIT_FIX_PROMPT.md` (archived at the tag `v0.9.0`, see `docs/ARCHIVED_DOCS.md`). Round R1 (secrets: wider filename and content
 rules, gitleaks-driven exclusion, explicit fixture allowlist) is delivered
 (AGENTS.md 5.67), and so is R2 (truthful issue extraction, inconclusive
 audit tools, TODO noise; AGENTS.md 5.68), and R3 (scan-engine parity: Rust walker ancestor-path bug,
@@ -178,7 +178,7 @@ wheels) by R9a (history 5.80).
 ### ZIP5 audit remediation H-01 through H-05
 
 The implementation is in the current working tree and its contracts are
-recorded in `docs/AUDIT_REMEDIATION_H01_H05.md`. It covers deterministic hash
+recorded in `docs/AUDIT_REMEDIATION_H01_H05.md` (archived at the tag `v0.9.0`, see `docs/ARCHIVED_DOCS.md`). It covers deterministic hash
 selection, output-name and destination validation, staged report replacement,
 a newest-required-workflow release gate, and local ignore-rule parity for the
 Python fallback. At commit `1e9e59a` the maintainer's validation passed: the full Python suite

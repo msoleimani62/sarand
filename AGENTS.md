@@ -390,7 +390,7 @@ pipx installs are not editable by default, so rerunning a plain
 ### 4.14 A report states only what the evidence supports (R13)
 
 The rules below came out of round 5.91 and are pinned by tests; the evidence is in
-`docs/R13_COMPLETION_REPORT.md`.
+`docs/R13_COMPLETION_REPORT.md` (archived at the tag `v0.9.0`, see `docs/ARCHIVED_DOCS.md`).
 
 - **One fact, one place.** A fact that several report sections or formats show
   (the error and warning lists, the failure rows, the advisory rows, the state of

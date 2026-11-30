@@ -1,5 +1,7 @@
 # ADR: structural identity and content fingerprints (R14-A3)
 
+> Documents named below that are no longer in the tree were archived at the git tag `v0.9.0`; see `docs/ARCHIVED_DOCS.md`.
+
 Status: accepted. The owner accepted the R14-A3 gate on 2026-11-21 (see
 `docs/R14A_GATE_ACCEPTANCE.md`). Implemented and tested in R14-A3; not yet used by a
 baseline. Date: 2026-11-19. Accepted: 2026-11-21.

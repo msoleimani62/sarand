@@ -1,5 +1,7 @@
 # Repository structure (`--structure`)
 
+> Documents named below that are no longer in the tree were archived at the git tag `v0.9.0`; see `docs/ARCHIVED_DOCS.md`.
+
 Status: **R14-A1, R14-A2 and R14-A3 are implemented**: modules, imports, import
 classification, cycles, symbols, relations between symbols, entry points, versioned
 content fingerprints and the match classes between two states, evaluated on two real

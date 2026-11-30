@@ -4,9 +4,6 @@
 # دور R8 آن را رفع می‌کند. وقتی فایل پاس شد، خطش را پاک کنید.
 docs/history/
 
-# A prompt written for AI models, not documentation for readers.
-# پرامپتی برای مدل‌های هوش مصنوعی، نه مستند برای خواننده.
-docs/AUDIT_FIX_PROMPT.md
 
 # Golden snapshots are generated report text; build output and tooling folders.
 # snapshotهای golden متن تولیدشده‌ی گزارش‌اند؛ پوشه‌های build و ابزار.

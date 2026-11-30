@@ -1,4 +1,4 @@
-"""Repeatable benchmark of `--structure` (R14-D1, the duties of `docs/R14A_GATE_ACCEPTANCE.md`).
+"""Repeatable benchmark of `--structure` (R14-D1, the duties of `docs/R14A_GATE_ACCEPTANCE.md`, archived at the tag v0.9.0).
 
 It answers one question with documented conditions: what does `build_structure` (and,
 with `--cli`, the whole `sarand --structure` command) cost, on which inputs, with which
