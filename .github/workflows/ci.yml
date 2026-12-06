@@ -176,6 +176,32 @@ jobs:
           SARAND_REAL_TURBO: "1"
         run: python -m pytest -q tests/test_monorepo_real.py
 
+  sarif:
+    name: SARIF (official schema)
+    # D9: every SARIF output of the golden fixtures must validate against the official
+    # SARIF 2.1.0 JSON schema; a violation fails CI, and CI must be green before a release.
+    # خروجی SARIF باید با schema رسمی ۲٫۱٫۰ معتبر باشد؛ نقض آن CI را قرمز می‌کند.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install sarand, the validator and the official schema
+        run: |
+          python -m pip install --upgrade pip maturin
+          python -m pip install -e ".[dev]" "jsonschema>=4,<5"
+          bash scripts/ci_fetch_sarif_schema.sh "$RUNNER_TEMP/sarif-schema-2.1.0.json"
+
+      - name: SARIF output validates against the official 2.1.0 schema
+        env:
+          SARAND_SARIF_SCHEMA: ${{ runner.temp }}/sarif-schema-2.1.0.json
+        run: python -m pytest -q tests/test_sarif_schema_real.py
+
   quality:
     name: quality (${{ matrix.os }}, py${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}

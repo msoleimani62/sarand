@@ -74,6 +74,9 @@ from sarand.models.results import CommandResult, Failure
 GROUP_TEST = "test"
 GROUP_QUALITY = "quality"
 GROUP_SECURITY = "security"
+# Not a check: the group of the failure of Sarand's own rendering (the PDF fallback).
+# گروه شکست رندر خود سرند (جایگزین PDF)، نه یک چک.
+GROUP_REPORT = "report"
 
 # bandit prints the offending source line after each issue; those lines can look
 # like diagnostics, so they are dropped before any signature is searched.

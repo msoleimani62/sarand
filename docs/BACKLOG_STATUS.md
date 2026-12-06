@@ -20,8 +20,8 @@ in `pyproject.toml`, `Cargo.toml`, `Cargo.lock` and the AUR `PKGBUILD`
 (`scripts/release.py` and `tests/test_distribution.py` enforce it).
 
 **Road to Stable (1.0.0):** the criteria, their state and the steps are in
-`docs/STABLE_RELEASE.md`. Check them at the start of every session; the earliest
-review date is 2026-12-06.
+`docs/STABLE_RELEASE.md`. Check them at the start of every session; Stable is
+released when the work listed there is complete, not on a date.
 
 ## Working rules (summary of docs/BACKLOG.md sections 2 to 5)
 

@@ -196,10 +196,10 @@ FAILURE_DEPENDENCY_POLICY = "dependency_policy_failure"
 FAILURE_REPORT_GENERATION = "report_generation_failure"
 FAILURE_UNKNOWN_TOOL = "unknown_tool_failure"
 # Fixed order: it is the order of the known-issue lines and of the JSON enum.
-# `report_generation_failure` is part of the vocabulary; no check result
-# produces it today (it is reserved for failures of Sarand's own rendering).
-# ترتیب ثابت است. `report_generation_failure` در واژگان هست ولی هیچ نتیجه‌ی چکی
-# امروز آن را تولید نمی‌کند (برای شکست رندر خود سرند رزرو شده).
+# `report_generation_failure` comes from Sarand's own rendering, not from a check: the
+# Markdown report written when the PDF could not be made carries it.
+# ترتیب ثابت است. `report_generation_failure` از رندر خود سرند می‌آید، نه از یک چک: گزارش
+# Markdown که وقتی PDF ساخته نشد نوشته می‌شود آن را دارد.
 FAILURE_CATEGORIES: tuple[str, ...] = (
     FAILURE_COMPILATION,
     FAILURE_TEST,

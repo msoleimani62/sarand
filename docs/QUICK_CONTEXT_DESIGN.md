@@ -296,7 +296,7 @@ How the text of section 5 was made exact:
   left out. A file is read from disk only when its header is kept.
 - **Weights** (fixed, calibrated twice on sarand's own reports): `--focus` 5, git
   change or untracked 4, entry point 3, read-first file 2, secret-pattern path 2,
-  TODO-style marker 1. Ties go to the file with more signal lines, then to the
+  actionable TODO/FIXME marker 1 (BUG, SAFETY, XXX, HACK and plain mentions give none, as in `health`). Ties go to the file with more signal lines, then to the
   path.
 - **Secrets** (D-QC7): files in `excluded_secret_files` are never read (a test
   spies on the reader), paths that `looks_like_secret_path` are never candidates,

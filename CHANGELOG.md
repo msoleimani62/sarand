@@ -6,8 +6,21 @@ version may include behaviour changes.
 
 ## [Unreleased]
 
+### Added
+
+- **CI: SARIF is validated against the official 2.1.0 schema.** A new job `sarif` renders
+  every golden fixture with the real SARIF renderer and validates it with `jsonschema`;
+  a violation fails CI, which a release requires to be green. The schema is downloaded
+  from schemastore and its SHA-256 is printed in the job log.
+
 ### Changed
 
+- **`report_generation_failure` has a real path.** The Markdown report written when the PDF
+  could not be made now carries a failure of that category (group `report`) in its failure
+  table; the engine message stays on stderr. No check produces the category.
+- **`--relevant-source`: the TODO weight follows `health`.** A file earns it only for an
+  actionable TODO or FIXME (a task). BUG, SAFETY, XXX, HACK and plain mentions no longer rank
+  files, as in `health` and in the `TODO-CLUSTER` risk. The feature is opt-in.
 - **Documentation: finished prompts and reports archived.** The audit prompt, the R13 and
   R14 completion and gate reports and the R14-A evaluation data left the tree; they stay
   readable at the git tag `v0.9.0` and are listed in `docs/ARCHIVED_DOCS.md`. Design
@@ -19,6 +32,13 @@ version may include behaviour changes.
 
 ### Fixed
 
+- **Structure: an attribute a class assigns itself is no longer `unknown` because of
+  `__getattr__`.** `__getattr__` runs only when normal lookup fails, so `self.x` is an
+  untracked `instance_attribute` when a method of the class or of a repository base class
+  assigns `self.x`; an attribute nothing assigns stays `unknown`. Measured on `pip` and
+  `setuptools`: 71% and 63% of the `__getattr__` relations were attributes the class
+  assigns. A structure baseline taken before this change shows those `unknown` relations
+  as removed.
 - **AUR package: `check()` could not import sarand.** The `PKGBUILD` ran pytest from the
   unpacked source, where the package is not importable (127 collection errors in a clean
   chroot). It now tests the built wheel, installed into a scratch root, so the compiled

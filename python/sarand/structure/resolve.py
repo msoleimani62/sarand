@@ -241,6 +241,9 @@ class Resolver:
                         info.symbol.name, []
                     ).append(info.symbol.id)
         self.patched: set[tuple[str, str]] = set()
+        # (class id, name) of every `self.name = ...` a method of the class writes.
+        # (شناسه‌ی کلاس، نام) هر `self.name = ...` که متدی از کلاس می‌نویسد.
+        self.instance_attrs: set[tuple[str, str]] = set()
         self._chain_cache: dict[tuple[str, int, tuple[str, ...]], Value] = {}
         self._transparent: dict[str, bool] = {}
         self._bases: dict[str, tuple[list[str], bool, bool]] = {}
@@ -629,6 +632,13 @@ class Resolver:
                 )
                 return _replace(found, confidence=confidence, method=method)
             return found
+        # `__getattr__` runs only when normal lookup fails: an attribute the class
+        # or a repository base assigns on `self` is found normally, so it is an
+        # untracked instance attribute, not an unknown relation.
+        # `__getattr__` فقط وقتی اجرا می‌شود که جست‌وجوی عادی شکست بخورد؛ صفتی که
+        # خود کلاس یا پایه‌ی مخزن روی `self` می‌نویسد عادی پیدا می‌شود.
+        if any((current, name) in self.instance_attrs for current in order):
+            return _none(R_INSTANCE_ATTRIBUTE)
         for current in order:
             hook = self._own_member(current, "__getattr__")
             if hook is not None and hook.kind == "symbol":
@@ -785,6 +795,19 @@ class Resolver:
     def _collect_patches(self, facts: Sequence[FileFacts]) -> None:
         for item in facts:
             for patch in item.patches:
+                if len(patch.chain) == 1:
+                    found = self.find_binding(item, patch.scope, patch.chain[0])
+                    if found is not None:
+                        bound = found[0]
+                        if (
+                            len(bound) == 1
+                            and bound[0].kind == B_SELF
+                            and bound[0].member != "cls"
+                        ):
+                            # `self.name = ...` in a method: an instance attribute.
+                            # `self.name = ...` در متد: صفت نمونه.
+                            self.instance_attrs.add((bound[0].self_class, patch.attr))
+                            continue
                 value = self.resolve_chain(item, patch.scope, patch.chain)
                 if value.kind == "module":
                     self.patched.add((value.target, patch.attr))

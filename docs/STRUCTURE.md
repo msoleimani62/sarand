@@ -289,7 +289,7 @@ The lowest level on the way wins. Conditionality is a flag, never a level.
 |---|---|
 | `definite` | a name defined once in its module by `def`/`class`; `from m import f` where `m` defines `f` once (also through a chain of re-exports, at most 8 deep); `mod.f` through `import mod`; `Cls.member` where that class defines the member once; a base class bound by one of these |
 | `probable` | `self.m()` and `cls.m()` (a subclass may override); a member found in a base class (the walk is depth-first, not the exact MRO); `super().m()`; a name from `from m import *` where `m` has a static `__all__`; a definition whose decorator is not in the table of transparent decorators (`resolve.py`: `staticmethod`, `classmethod`, `property`, `functools.lru_cache`/`cache`/`wraps`/`cached_property`, `dataclasses.dataclass`, `abc.abstractmethod`, `typing.overload`/`final`/`override`, `contextlib.contextmanager`, ...); an alias (`Foo = Bar`); a module or class attribute that something assigns (`mod.f = g`, `setattr(mod, "f", g)`); a name that is both an attribute and a submodule; `cls()` |
-| `unknown` | `getattr`/`setattr`/`delattr` with a name that is not a string constant; a star import whose source has no static `__all__` (or two sources list the name); a module-level `__getattr__`; two bindings of one name (including a `global` rebinding); an unresolved base class; a class `__getattr__`; a name the module does not define |
+| `unknown` | `getattr`/`setattr`/`delattr` with a name that is not a string constant; a star import whose source has no static `__all__` (or two sources list the name); a module-level `__getattr__`; two bindings of one name (including a `global` rebinding); an unresolved base class; a class `__getattr__` for an attribute that is not a class member and that no method of the class or of a repository base class assigns on `self`; a name the module does not define |
 
 `self.m()` is deliberately never promoted to `definite`: an instance may belong to a
 subclass outside the repository.
@@ -406,6 +406,7 @@ Comparing two runs (a baseline, R14-D), matching relations and entry points, and
 languages. Known precision limits found by the evaluation: a method called on a local
 variable or parameter whose class is known only from a constructor call or an annotation
 is not resolved (no local type inference), and a class that defines `__getattr__` makes
-every attribute that is not found as a class member `unknown`, including instance
-attributes the class assigns itself. Python import constructs that remain unsupported
+an attribute that is neither a class member nor assigned on `self` by the class or a
+repository base class `unknown`; an attribute the class assigns itself is an untracked
+`instance_attribute`. Python import constructs that remain unsupported
 are listed under "Recognised forms and their limits".

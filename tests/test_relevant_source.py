@@ -67,7 +67,7 @@ def _numbered(count: int, prefix: str = "line") -> str:
 
 
 def _todo(path: str, line: int) -> TodoItem:
-    return TodoItem(path=path, line_number=line, kind="TODO", content="x")
+    return TodoItem(path=path, line_number=line, kind="TODO", content="TODO: x")
 
 
 def _paths(result: rs_module.RelevantSource) -> list[str]:
@@ -498,3 +498,49 @@ def test_read_first_covers_only_the_first_files_of_the_reading_order() -> None:
             f"src/f{i:02d}.py" for i in range(20, 30)
         ]
         assert all(f.score == 2 for f in result.files)
+
+
+def test_only_an_actionable_marker_gives_the_todo_signal() -> None:
+    """The TODO weight follows `health`: a task counts; BUG, SAFETY and mentions do not."""
+    with _project() as (root, data):
+        for name in ("task", "bug", "safety", "mention", "plain"):
+            _add(root, data, f"src/{name}.py", _numbered(20))
+        data.todos = [
+            TodoItem(
+                path="src/task.py",
+                line_number=5,
+                kind="TODO",
+                content="TODO: rotate keys",
+            ),
+            TodoItem(
+                path="src/bug.py", line_number=5, kind="BUG", content="BUG: fixed"
+            ),
+            TodoItem(
+                path="src/safety.py",
+                line_number=5,
+                kind="SAFETY",
+                content="SAFETY: checked",
+            ),
+            TodoItem(
+                path="src/mention.py",
+                line_number=5,
+                kind="TODO",
+                content="TODO-style marker",
+            ),
+        ]
+        result = select_relevant_source(data, 20000)
+        assert _paths(result) == ["src/task.py"]
+
+
+def test_a_fixme_written_as_a_task_counts() -> None:
+    with _project() as (root, data):
+        _add(root, data, "src/a.py", _numbered(20))
+        data.todos = [
+            TodoItem(
+                path="src/a.py",
+                line_number=7,
+                kind="FIXME",
+                content="FIXME(ana): handle None",
+            )
+        ]
+        assert _paths(select_relevant_source(data, 20000)) == ["src/a.py"]

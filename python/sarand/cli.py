@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -25,6 +26,7 @@ from sarand.analyzers.registry import (
     run_tests_concurrently,
 )
 from sarand.config import SarandConfig, resolve_report_path, validate_output_name
+from sarand.constants import CAUSE_OS_ERROR, FAILURE_REPORT_GENERATION
 from sarand.core.advisories import collect_advisories
 from sarand.core.ai_summary import generate_ai_summary, suggest_reading_order
 from sarand.core.baseline import (
@@ -49,7 +51,7 @@ from sarand.core.concurrency import jobs_argument, resolve_jobs
 from sarand.core.detection_refine import refine_detection
 from sarand.core.estimate import estimate_source_bytes, size_advice
 from sarand.core.execution_coverage import coverage_oneline
-from sarand.core.failures import classify_failures, known_issue_entries
+from sarand.core.failures import GROUP_REPORT, classify_failures, known_issue_entries
 from sarand.core.frameworks import detect_declared_frameworks
 from sarand.core.gate import (
     EXIT_BASELINE_UNUSABLE,
@@ -85,7 +87,7 @@ from sarand.core.todo_config import TodoConfigError, load_exclude_globs
 from sarand.core.waivers import Waiver, WaiverError, load_waivers
 from sarand.core.workspace import detect_workspaces
 from sarand.discovery.project_detector import detect_project
-from sarand.models.results import ReportData
+from sarand.models.results import Failure, ReportData
 from sarand.progress import error, status, success, warning
 from sarand.renderers import html, json_renderer, markdown, sarif, text
 from sarand.rust_bridge import (
@@ -602,10 +604,25 @@ def _write_pdf_fallback(
         output_path.parent, output_path.with_suffix(".md").name
     )
     announce_report_replacement(fallback)
+    # The fallback report says in its own failure table that the PDF failed. This is the
+    # one real path of the category `report_generation_failure`; `detail` stays on
+    # stderr only, so an engine message is never copied into the report.
+    # گزارش جایگزین در جدول شکست خودش می‌گوید PDF شکست خورد؛ این تنها مسیر واقعی دسته‌ی
+    # `report_generation_failure` است و `detail` فقط روی stderr می‌ماند.
+    failure = Failure(
+        tool="pdf",
+        group=GROUP_REPORT,
+        category=FAILURE_REPORT_GENERATION,
+        cause=CAUSE_OS_ERROR,
+        subject="PDF report",
+        summary="The PDF could not be rendered; this Markdown report was written instead.",
+        signals=("pdf-render-failed",),
+    )
+    fallback_data = replace(data, failures=[*data.failures, failure])
 
     def render(markdown_path: Path) -> None:
         content = _RENDERERS["markdown"].render(
-            data, include_source=config.include_source, full_output=config.full
+            fallback_data, include_source=config.include_source, full_output=config.full
         )
         markdown_path.write_text(content, encoding="utf-8")
 

@@ -12,7 +12,7 @@ Contract (these bind this module):
   subset of what `--source` could show.
 - **Signals** (fixed weights below): `--focus` words in the path, files changed or
   untracked in git, entry points, the report's "read first" files, the path of a
-  secret-pattern match, files with TODO-style markers. Score = sum of weights of
+  secret-pattern match, files with actionable TODO/FIXME markers. Score = sum of weights of
   the signals that fire; ties go to the file with more signal lines, then by path,
   ascending.
 - **Budget on bytes** (D-QC6): the output text, with its headers, labels, line
@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from sarand.core.markers import is_actionable
 from sarand.core.secrets import looks_like_secret_path, scan_line
 from sarand.models.results import (
     RelevantFile,
@@ -184,8 +185,10 @@ def _collect(data: ReportData, focus: str) -> dict[str, _Candidate]:
             )
             cand.signal_lines.setdefault(finding.line_number, "secret-pattern match")
 
+    # Only an actionable TODO / FIXME is a signal, like in `health` (core/markers.py).
+    # فقط TODO / FIXME قابل‌اقدام سیگنال است، مثل `health`.
     for todo in data.todos:
-        if todo.path in allowed:
+        if todo.path in allowed and is_actionable(todo):
             cand = _bump(cands, todo.path, WEIGHT_TODO, "has TODO-style marker")
             cand.signal_lines.setdefault(todo.line_number, f"{todo.kind} marker")
     return cands

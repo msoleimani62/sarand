@@ -513,7 +513,7 @@ sarand --relevant-source=3000 --focus "login auth" --format json --no-source
 | The file is an entry point | 3 |
 | The file is in the report's "read first" list | 2 |
 | A secret pattern matched in the file | 2 |
-| The file has a TODO-style marker | 1 |
+| The file has an actionable TODO or FIXME (a task; BUG, SAFETY and plain mentions do not count) | 1 |
 
 Files are ranked by the sum of their weights; ties go to the file with more marked lines, then to the path, so the same input always gives the same block. At most 20 files are shown, files with identical content count once (the others are named), and each snippet states its file, line range and reason.
 

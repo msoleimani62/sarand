@@ -4,7 +4,7 @@
 
 sarand left the alpha stage with v0.9.0 (PyPI status `4 - Beta`). On 2026-11-29 the
 owner agreed that the next status step, `5 - Production/Stable` with version
-`1.0.0`, is taken only when every criterion marked as a gate is met (criterion 2 is a tracked follow-up since 2026-11-30, see Decision history). Nothing here is a date
+`1.0.0`, is taken only when every criterion marked as a gate and every item of "Work required before 1.0.0" is met (criterion 2 is a tracked follow-up since 2026-11-30, see Decision history). Nothing here is a date
 promise: the criteria decide, and the earliest review date only protects the soak
 period.
 
@@ -14,9 +14,9 @@ period.
 |---|---|---|---|
 | 1 | Windows runs end a command together with every process it started (Job Object, SAR-04), verified by the Windows CI job | Done | commit `043b2d0`, CI run `46243647971` |
 | 2 | The AUR package builds in a clean chroot on Arch, is published, and `yay -S sarand` installs a working `sarand` | BLOCKED_EXTERNAL (follow-up, not a gate) | build, `check()` (2170 passed, 11 skipped) and install verified on the Arch laptop on 2026-11-30; the name `sarand` is free; publishing is blocked because AUR registration is closed (HTTP 503, 2026-11-30); not COMPLETED |
-| 3 | v0.9.x has been in use for at least 7 days with no open P1 or P2 defect | Open | v0.9.0 was published on 2026-11-29; earliest review date **2026-12-06** |
+| 3 | v0.9.x has been in use for at least 7 days with no open P1 or P2 defect | REMOVED (owner decision 2026-12-01; see Decision history) | v0.9.0 was published on 2026-11-29 |
 | 4 | The full test suite and the scan benchmark ran on the Dell laptop (Arch, 2 GB RAM) and the numbers are recorded; the decision to keep the Rust core (D3) is closed | Done | 2026-11-30: 2170 passed, 11 skipped in 211 s; the Rust core is 6.0x faster on 10,000 files and 5.8x on this repository (`docs/BACKLOG_STATUS.md`) |
-| 5 | No breaking change to the JSON schema 1.x or to a documented command-line option is planned for the release | Open | `docs/JSON_SCHEMA.md`, `CHANGELOG.md` |
+| 5 | No breaking change to the JSON schema 1.x or to a documented command-line option is planned for the release | Decided (2026-12-01, D3-a) | the 1.x compatibility contract is frozen at 1.0.0: `docs/JSON_SCHEMA.md`, `CHANGELOG.md` |
 | 6 | README (both languages) and `docs/` match the Stable wording and the AUR instructions | Open | done in the release commit |
 
 ## When every criterion is met
@@ -60,3 +60,45 @@ period.
   `ssh://aur@aur.archlinux.org/sarand.git`, use the branch `master`, push `PKGBUILD` and
   `.SRCINFO` (checksum from `updpkgsums` after the tag), check `yay -S sarand`, update the
   README Arch section, then mark criterion 2 `COMPLETED`.
+
+## Decision history, 2026-12-01
+
+- The owner decided to finish all planned work before 1.0.0 instead of releasing a minimal
+  1.0.0 and moving the rest to later versions: R14-B, R14-C, R14-D2, R14-E, R14-F and the
+  decisions D1 to D11 below. The release is direct (`1.0.0`, no `0.10.0`).
+- Criterion 3 (7 days of use) is removed as a waiting condition. A problem found in real use
+  or after the release is fixed in an update. Full tests, CI, a real `pipx` install on the
+  phone and on the laptop and the technical acceptance criteria stay mandatory. The date
+  2026-12-06 no longer matters.
+- Criterion 5 is decided (D3-a): the 1.x compatibility contract is frozen at 1.0.0. The JSON
+  schema 1.x stays compatible, documented command-line options stay until the next major
+  version, and no further incompatible clean-up is done before 1.0.0.
+- AUR stays `BLOCKED_EXTERNAL`. The package is kept ready and publishable. If registration is
+  still closed at the release it is reported as an external blocker and does not stop the
+  other parts.
+- Changes allowed by these decisions need no new approval; every change comes with an
+  implementation, regression tests, documentation, quality checks and CI. Closed stages are
+  not reopened without a new documented defect.
+
+## Work required before 1.0.0
+
+| ID | Work | State |
+|---|---|---|
+| D1 | `__getattr__` rule: an attribute the class assigns is not `unknown` | Done (CHANGELOG) |
+| D2 | Local type inference in R14-B: first annotations (`probable`), then constructor assignments | Open |
+| D5 | R14-B plan: architecture, change impact and test mapping, documented first | Open |
+| D7 | `relevant_source` marker weights aligned with the actionable markers of `health` | Done (CHANGELOG) |
+| D8 | `report_generation_failure`: produce it from a real path or remove it | Done: produced by the PDF fallback report (CHANGELOG) |
+| D9 | Validate SARIF output against the official 2.1.0 schema in CI | Done: CI job `sarif` (first run to be confirmed) |
+| D11 | Explain the 8 to 11 suppressed markers on Ramz with a comparison of two sarand versions | Open (needs a Ramz report) |
+| B | R14-B implementation | Open |
+| C | R14-C AI context packs | Open |
+| D2 stage | R14-D2 incremental analysis equal to a full scan | Open |
+| E | R14-E advisory reachability (after B and C) | Open |
+| F | R14-F real-world validation and final report | Open |
+| R | Release: CHANGELOG text and number for confirmation, full CI, `pipx` install on both devices | Open |
+| AUR | Publish the package when registration reopens | BLOCKED_EXTERNAL |
+
+D3, D4, D6 and D10 are decided and need no work: D3 freezes the contract, D4 is a direct
+1.0.0, D6 keeps the three-line `--relevant-source` snippet, and D10 puts advisory
+reachability after R14-B and R14-C.
