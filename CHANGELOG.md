@@ -8,6 +8,10 @@ version may include behaviour changes.
 
 ### Added
 
+- **R14-B plan (`docs/R14B_PLAN.md`).** The design of architecture findings, change impact,
+  test mapping and local type inference (annotations first, then constructor assignments),
+  with the operational definitions of the impact classes, the acceptance gate and the
+  evaluation method. Documentation only; nothing in it is implemented yet.
 - **CI: SARIF is validated against the official 2.1.0 schema.** A new job `sarif` renders
   every golden fixture with the real SARIF renderer and validates it with `jsonschema`;
   a violation fails CI, which a release requires to be green. The schema is downloaded

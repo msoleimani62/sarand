@@ -85,12 +85,12 @@ period.
 | ID | Work | State |
 |---|---|---|
 | D1 | `__getattr__` rule: an attribute the class assigns is not `unknown` | Done (CHANGELOG) |
-| D2 | Local type inference in R14-B: first annotations (`probable`), then constructor assignments | Open |
-| D5 | R14-B plan: architecture, change impact and test mapping, documented first | Open |
+| D2 | Local type inference in R14-B: first annotations (`probable`), then constructor assignments | Planned in `docs/R14B_PLAN.md` section 6; open |
+| D5 | R14-B plan: architecture, change impact and test mapping, documented first | Done: `docs/R14B_PLAN.md` |
 | D7 | `relevant_source` marker weights aligned with the actionable markers of `health` | Done (CHANGELOG) |
 | D8 | `report_generation_failure`: produce it from a real path or remove it | Done: produced by the PDF fallback report (CHANGELOG) |
 | D9 | Validate SARIF output against the official 2.1.0 schema in CI | Done: CI job `sarif` (first run to be confirmed) |
-| D11 | Explain the 8 to 11 suppressed markers on Ramz with a comparison of two sarand versions | Open (needs a Ramz report) |
+| D11 | Explain the 8 to 11 suppressed markers on Ramz with a comparison of two sarand versions | Open (0.9.0 report received; the older version's report is needed) |
 | B | R14-B implementation | Open |
 | C | R14-C AI context packs | Open |
 | D2 stage | R14-D2 incremental analysis equal to a full scan | Open |
