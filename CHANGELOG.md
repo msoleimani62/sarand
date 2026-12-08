@@ -8,6 +8,14 @@ version may include behaviour changes.
 
 ### Added
 
+- **Structure: local types from annotations (R14-B slice A).** A method called, or an
+  attribute read, on a parameter or an annotated local name whose annotation names one
+  repository class (`C`, `mod.C`, `Optional[C]`, `Union[C, None]`, `C | None`) is now
+  resolved as a `probable` relation with the method `annotation-type`, when the name is
+  bound exactly once. Only relations are added; nothing already resolved changes. The
+  structure schema is `5` (`meta.type_inference`), the report schema `1.13`, and a
+  structural comparison reads schemas 4 and 5 and leaves inferred relations out when the
+  other side was built without them. See `docs/STRUCTURE.md`.
 - **D11 evidence (`docs/R14_D11_RAMZ_COMPARISON.md`).** Why the suppressed markers on
   Ramz went from 8 to 11 between 0.7.0 and 0.9.0: the skipped files are the same, only the
   second keyword of a line is now counted. Documentation only.

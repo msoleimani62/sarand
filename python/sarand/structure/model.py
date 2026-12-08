@@ -12,10 +12,11 @@ after construction, including the nested `meta` and `extensions` values.
 Two schema versions exist and must not be confused:
 
 - `SCHEMA_VERSION` here is the version of the **structure model** and of the
-  `structure.schema` field of the JSON payload (an integer, 4 today: 1 was imports
+  `structure.schema` field of the JSON payload (an integer, 5 today: 1 was imports
   only, 2 added symbols, relations and entry points, 3 added the symbol `fingerprint`
   and `meta.fingerprint_basis`, 4 makes `declared_in` name the manifest section and
-  adds the `declared-distribution` resolution method);
+  adds the `declared-distribution` resolution method, 5 adds `meta.type_inference` and
+  the `annotation-type` resolution method; no symbol record changed in 5);
 - the outer **report** schema (`schema_version`, `"1.10"`) is versioned by
   `renderers/json_renderer.py` and `docs/JSON_SCHEMA.md`.
 
@@ -37,8 +38,12 @@ from typing import Any
 
 from sarand.structure.fingerprint import FINGERPRINT_PATTERN
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 LANGUAGE_PYTHON = "python"
+# The resolution method of a relation whose receiver got its class from an annotation
+# (schema 5, docs/R14B_PLAN.md section 6.2).
+# روش حل رابطه‌ای که کلاس گیرنده‌اش از annotation آمده است (schema 5).
+METHOD_ANNOTATION_TYPE = "annotation-type"
 PARSER_PYTHON_AST = "python-ast"
 
 # --- how completely a file was read -----------------------------------------------

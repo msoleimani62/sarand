@@ -192,12 +192,14 @@ eager (they run on some path). Otherwise it is listed as "lazy or type-only".
 
 ## Model contract
 
-- **Two schema versions.** The outer **report** schema (`schema_version`, `"1.12"`) is
+- **Two schema versions.** The outer **report** schema (`schema_version`, `"1.13"`) is
   versioned with the JSON report (`docs/JSON_SCHEMA.md`). The **structure model** schema is
-  `structure.schema`, an integer, `4` today (`1` was imports only, `2` added symbols,
+  `structure.schema`, an integer, `5` today (`1` was imports only, `2` added symbols,
   relations and entry points, `3` added the symbol `fingerprint` and
   `meta.fingerprint_basis`, `4` makes `declared_in` name the manifest section and adds the
-  `declared-distribution` resolution method). They change independently.
+  `declared-distribution` resolution method, `5` adds `meta.type_inference` and the
+  `annotation-type` resolution method; no symbol record changed in `5`). They change
+  independently.
 - **Coordinates.** `line` is 1-based (0 = unknown). `col` and `end_col` are 0-based
   **UTF-8 byte offsets** in the line, exactly as `ast` reports them (`end_col` 0 =
   unknown). A `SyntaxError` reports characters; sarand converts them to bytes so the whole
@@ -250,9 +252,39 @@ newer syntax is `failed` on an older interpreter) and the standard-library sourc
 ## Symbols, relations and entry points (R14-A2)
 
 `--structure` also lists the **symbols** the source defines and the **relations** between
-them. Everything is read from `ast`; nothing is executed and **no types are inferred**: a
-usage is resolved only by name binding inside the repository (lexical scopes, import
-bindings, class bodies, base classes).
+them. Everything is read from `ast`; nothing is executed. A usage is resolved by name
+binding inside the repository (lexical scopes, import bindings, class bodies, base
+classes) and, since schema 5, by one kind of local type information: an explicit
+annotation (see "Local types from annotations"). Nothing else is inferred.
+
+### Local types from annotations
+
+A parameter, or a local name written as `name: C = ...`, whose annotation names one
+repository class lets `name.attr` and `name.method()` resolve to that class's member. The
+relation has confidence `probable` (an annotation is not enforced), the resolution method
+`annotation-type`, and a note ``type of `name` from the annotation at path:line``.
+
+Used only when **all** of these hold, otherwise the site stays what it was:
+
+- the annotation is `C` or `mod.C`, `Optional[C]`, `Union[C, None]`, `C | None` (either
+  order) and names exactly one repository class by the ordinary name binding rules;
+  `Optional` and `Union` must really be the `typing` (or `typing_extensions`) ones;
+- the name is bound exactly once in its scope: no other assignment, augmented or
+  annotated assignment, loop or `with`/`except` target, import, walrus, unpacking,
+  nested `def` or `class` of that name, and no `nonlocal` rebinding in a nested function;
+- it is read in its own scope or in a nested function, lambda or comprehension that does
+  not bind the name; `*args: C` and `**kwargs: C` annotate the items and are not used;
+  the first parameter of a method is `self` or `cls`, never typed by this rule;
+- the member is found by the ordinary class lookup (the class and its repository bases);
+  an attribute the class assigns on `self`, or one a `__getattr__` class cannot give, is
+  not resolved here, as before.
+
+Not read: string annotations, `list[C]` and other generics, unions of several classes,
+module-level annotated names, constructor calls (`x = C()`) and attributes of values.
+A missing relation still does not mean "does not exist". `meta.type_inference` is
+`annotation` (or `off` for a build made without it); a structural comparison of two sides
+built with different levels leaves the `annotation-type` relations out, because a relation
+the other side could not have found is not a change of the project.
 
 ### Symbols
 
@@ -301,7 +333,7 @@ A usage site is **stored** as a relation only when it resolves to the repository
 **counted**, never dropped: `structure.sites` has `total` and how each site ended:
 `internal`, `external_stdlib`, `external_declared`, `external_unmatched`, `builtin`,
 `unresolved`, `dynamic`, `untracked` (with `untracked_by_reason`). The reasons are a
-closed list: `local_binding` (a call of a parameter or local), `expression_without_a_name`
+closed list: `local_binding` (a call of a parameter or local whose class is not known), `expression_without_a_name`
 (`f().g()`), `instance_attribute` (not found in the class or its bases), `attribute_of_value`
 (`logger.info`), `call_of_variable`, `call_of_module`, `base_not_a_class`, `unbound_name`,
 `attribute_by_constant_name`, `self_reference`, `module_not_analysed`, `reexport_depth`,
@@ -384,7 +416,7 @@ row and the reviewed rows themselves are in `docs/R14A_GATE_REPORT.md` and
 
 ## Where it appears
 
-- **JSON** (`structure`, outer schema 1.12, structure schema 4): everything, including each edge,
+- **JSON** (`structure`, outer schema 1.13, structure schema 5): everything, including each edge,
   symbol, relation and entry point with its evidence, note and location. See `docs/JSON_SCHEMA.md`.
 - **Markdown and HTML**: counts; import cycles (first 10); **unresolved and dynamic imports**
   (first 20): the imports whose target class is `internal_unresolved` or `dynamic`, with the
@@ -405,7 +437,7 @@ All counts come from one place (`structure/serialize.py` and
 Comparing two runs (a baseline, R14-D), matching relations and entry points, and other
 languages. Known precision limits found by the evaluation: a method called on a local
 variable or parameter whose class is known only from a constructor call or an annotation
-is not resolved (no local type inference), and a class that defines `__getattr__` makes
+is resolved only when it comes from an annotation (a constructor call is not read yet), and a class that defines `__getattr__` makes
 an attribute that is neither a class member nor assigned on `self` by the class or a
 repository base class `unknown`; an attribute the class assigns itself is an untracked
 `instance_attribute`. Python import constructs that remain unsupported

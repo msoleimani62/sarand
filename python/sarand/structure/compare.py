@@ -37,7 +37,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from sarand.structure.identity import (
@@ -49,9 +49,11 @@ from sarand.structure.identity import (
     match_symbols,
     records_from_payload,
 )
+from sarand.structure.model import METHOD_ANNOTATION_TYPE
 from sarand.structure.snapshot import (
     PROBLEM_INCOMPATIBLE,
     Reference,
+    schemas_comparable,
 )
 
 COMPARISON_SCHEMA = 1
@@ -137,15 +139,21 @@ def compare_structures(old: Reference, new: Reference) -> StructureComparison:
         return _refusal(verdict, reasons, old, new)
 
     differ: list[str] = []
-    for key, label in (("schema", "structure schema"), ("language", "language")):
-        if old.structure[key] != new.structure[key]:
-            differ.append(
-                f"{label} differs: {old.structure[key]} and {new.structure[key]}; build "
-                "the reference again with the same version"
-            )
+    if old.structure["language"] != new.structure["language"]:
+        differ.append(
+            f"language differs: {old.structure['language']} and "
+            f"{new.structure['language']}; build the reference again with the same "
+            "version"
+        )
+    if not schemas_comparable(old.structure["schema"], new.structure["schema"]):
+        differ.append(
+            f"structure schema differs: {old.structure['schema']} and "
+            f"{new.structure['schema']}; build the reference again with the same version"
+        )
     if differ:
         return _refusal(VERDICT_INCOMPATIBLE, differ, old, new)
 
+    old, new, left_out = _align_type_inference(old, new)
     old_records, old_basis = records_from_payload(old.structure)
     new_records, new_basis = records_from_payload(new.structure)
     match = match_symbols(
@@ -154,6 +162,11 @@ def compare_structures(old: Reference, new: Reference) -> StructureComparison:
 
     uncertain = _uncertain_paths(old, new)
     reasons = []
+    if left_out:
+        reasons.append(
+            f"{left_out} relation(s) of the method {METHOD_ANNOTATION_TYPE} were left "
+            "out: the two sides were built with different type inference"
+        )
     if uncertain:
         reasons.append(
             f"{len(uncertain)} path(s) are not comparable (see uncertain_paths)"
@@ -224,6 +237,41 @@ def _refusal(
         "changes": {},
     }
     return StructureComparison(verdict, payload)
+
+
+def _inference_level(ref: Reference) -> str:
+    meta = ref.structure.get("meta")
+    level = meta.get("type_inference") if isinstance(meta, Mapping) else None
+    return level if isinstance(level, str) else "off"
+
+
+def _align_type_inference(
+    old: Reference, new: Reference
+) -> tuple[Reference, Reference, int]:
+    """Leave out the relations that only type inference produces when the two sides
+    were built with different levels: a relation that the other side could not have
+    found is not a change of the project. Symbols are not touched.
+
+    اگر دو طرف با سطح متفاوت استنتاج ساخته شده باشند، رابطه‌هایی که فقط استنتاج
+    می‌سازد کنار گذاشته می‌شوند؛ تغییر پروژه نیستند.
+    """
+    if _inference_level(old) == _inference_level(new):
+        return old, new, 0
+    left_out = 0
+    sides: list[Reference] = []
+    for ref in (old, new):
+        relations = ref.structure.get("relations") or []
+        kept = [
+            r for r in relations if r.get("resolution_method") != METHOD_ANNOTATION_TYPE
+        ]
+        if len(kept) == len(relations):
+            sides.append(ref)
+            continue
+        left_out += len(relations) - len(kept)
+        data = dict(ref.structure)
+        data["relations"] = kept
+        sides.append(replace(ref, structure=data))
+    return sides[0], sides[1], left_out
 
 
 def _side(ref: Reference, basis: str) -> dict[str, Any]:

@@ -350,12 +350,14 @@ The inference is added inside `structure/resolve.py` (it reuses the binding tabl
   The inference only supplies *which class*; it does not change how a member is found.
 - The relation's confidence is **never above `probable`** in both slices of this plan.
   `definite` needs the promotion conditions of section 6.4 and a separate decision.
-- A name is a candidate only when it has **exactly one binding** in its scope. Every one of
-  these counts as another binding and disqualifies the name: assignment (also augmented and
-  annotated), tuple and star unpacking, `for` and comprehension targets, `with ... as`,
-  `except ... as`, `import ... as`, a walrus, `del`, a nested `def` or `class` with that
-  name, `global` and `nonlocal` declarations, and a `match` capture. If the scope table
-  already marks the name ambiguous, it is disqualified.
+- A name is a candidate only when it has **exactly one binding** in its scope (the scope
+  counts every binding, also an equal one). Every one of these counts as another binding
+  and disqualifies the name: assignment (also augmented and annotated), tuple and star
+  unpacking, `for` targets, `with ... as`, `except ... as`, `import ... as`, a walrus, a
+  nested `def` or `class` with that name, a `nonlocal` rebinding in a nested function, and
+  a `match` capture. A comprehension variable of the same name lives in its own scope and
+  shadows the name there. `del` is not a binding in the scope table; deleting a parameter
+  and reading it afterwards is a runtime error, so it cannot make a wrong edge.
 - Reads are accepted in the same scope and in nested scopes (function, lambda,
   comprehension) that do **not** bind the name and whose position follows the binding.
 - `self.x`, `cls.x` and any other instance attribute are not touched (attributes of values
@@ -389,9 +391,9 @@ module level:
 
 Resolution: a read `p.m` or `p.m(...)` of a candidate name whose annotation gives the class
 `C` is looked up in `C` and its bases by the existing lookup, `probable`, method
-`annotation-type`. A module-level annotated name is accepted only when no function in the
-module declares it `global` and no other module assigns to it (`mod.x = ...`, `setattr`):
-the existing "attribute that something assigns" rule applies.
+`annotation-type`. **Delivered in B4 without module-level annotated names:** those are
+visible to other modules and can be rebound there, so they are left to a later decision
+(the delivered rule covers parameters and function-local annotated names only).
 
 Why `probable` and never `definite`: an annotation is not enforced; the object may be a
 subclass or an unrelated value.
@@ -444,13 +446,15 @@ wrong targets in a sample of at least 50 per project.
 
 ## 7. Output, schema and compatibility
 
-- **Structure schema 4 to 5.** Additive: the new resolution methods and `meta.type_inference`
+- **Structure schema 4 to 5** (delivered in B4 together with the report schema bump
+  below, as 1.10 was for schema 4). Additive: the new resolution methods and `meta.type_inference`
   (6), and the optional blocks `architecture` and `impact`. Existing keys keep their meaning.
   `SUPPORTED_SCHEMAS` of the structural comparison reads **both** 4 and 5 and compares the
   symbols of both (symbol records are identical); a test compares a schema-4 snapshot with a
   schema-5 state and checks the symbol result is unchanged.
-- **Report schema 1.12 to 1.13**, additive (the `structure.architecture` and
-  `structure.impact` keys appear only when requested). `docs/JSON_SCHEMA.md` (English and
+- **Report schema 1.12 to 1.13**, additive (**done in B4**: the version follows the
+  structure schema; the `structure.architecture` and `structure.impact` keys appear only
+  when requested and arrive with their slices). `docs/JSON_SCHEMA.md` (English and
   Persian) describes them; the golden fixtures that contain a structure are regenerated and
   every diff is read.
 - **CLI** (documented, therefore frozen until the next major version by D3): `--architecture`,
@@ -627,4 +631,5 @@ the result. Stages after R14-B (C, D2, E, F) do not start before the R14-B gate 
 | Slice | State |
 |---|---|
 | B0 | This document |
-| B1 to B7 | Not started |
+| B4 | Implemented, evidence on sarand (50 of 50 sampled relations correct), second project pending: `docs/R14B_SLICE_B4_REPORT.md` |
+| B1 to B3, B5 to B7 | Not started |

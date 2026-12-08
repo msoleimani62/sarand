@@ -34,7 +34,22 @@ SNAPSHOT_FORMAT = 1
 # `incompatible` until this tuple and the comparison are updated together (a test ties
 # it to the schema that the builder writes today).
 # نسخه‌های schema که مقایسه می‌شناسد؛ نسخه‌ی تازه تا به‌روزرسانی هر دو ناسازگار است.
-SUPPORTED_SCHEMAS: tuple[int, ...] = (4,)
+SUPPORTED_SCHEMAS: tuple[int, ...] = (4, 5)
+# Schemas whose symbol records are identical, so a reference of one can be compared with
+# a current state of the other. Schema 5 added a `meta` key and a resolution method of
+# relations and changed no symbol: the relations of the method it added are left out of
+# a comparison with a side that was built without it (see compare.py).
+# schemaهایی که رکورد نمادهایشان یکی است و پس‌مقایسه‌پذیرند.
+COMPARABLE_SCHEMA_GROUPS: tuple[frozenset[int], ...] = (frozenset({4, 5}),)
+
+
+def schemas_comparable(old: int, new: int) -> bool:
+    """True when two supported structure schemas can be compared with each other."""
+    return old == new or any(
+        old in group and new in group for group in COMPARABLE_SCHEMA_GROUPS
+    )
+
+
 SUPPORTED_LANGUAGES: tuple[str, ...] = ("python",)
 
 PROBLEM_INVALID = "invalid"

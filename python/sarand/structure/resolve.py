@@ -2,8 +2,11 @@
 
 A usage site (a call, a reference, a decorator, a base class) is resolved **only by name
 binding inside the repository's own sources**: lexical scopes, import bindings, class
-bodies and the bases of classes. There is no type inference: an attribute of a value
-whose type is not known from the syntax is not resolved. Nothing is executed.
+bodies and the bases of classes. The only local type information used is an explicit
+annotation on a parameter or an annotated local name (R14-B slice A, docs/R14B_PLAN.md
+section 6): a member of the annotated repository class is then `probable` with the
+method `annotation-type`. Any other attribute of a value whose type is not known from
+the syntax is not resolved. Nothing is executed.
 
 Confidence is assigned only by these rules, never by a score:
 
@@ -66,6 +69,7 @@ from sarand.structure.model import (
     ENDPOINT_MODULE,
     ENDPOINT_SYMBOL,
     ENDPOINT_UNRESOLVED,
+    METHOD_ANNOTATION_TYPE,
     REL_CALLS,
     REL_INHERITS,
     REL_REFERENCES,
@@ -134,6 +138,14 @@ TRANSPARENT_DECORATORS = frozenset(
         "typing_extensions.runtime_checkable",
     }
 )
+
+# How much local type information the resolver may use (docs/R14B_PLAN.md section 6).
+# چه مقدار اطلاعات نوع محلی را حل‌کننده می‌تواند به کار ببرد.
+TYPE_INFERENCE_OFF = "off"
+TYPE_INFERENCE_ANNOTATION = "annotation"
+TYPE_INFERENCE_LEVELS: tuple[str, ...] = (TYPE_INFERENCE_OFF, TYPE_INFERENCE_ANNOTATION)
+_OPTIONAL_NAMES = frozenset({"typing.Optional", "typing_extensions.Optional"})
+_UNION_NAMES = frozenset({"typing.Union", "typing_extensions.Union"})
 
 # Why a site was counted and not stored. A closed list (docs/STRUCTURE.md).
 # چرا یک محل شمرده شد و ذخیره نشد؛ فهرست بسته.
@@ -228,8 +240,22 @@ class _Tables:
 class Resolver:
     """Resolves the usage sites of every analysed file against the whole repository."""
 
-    def __init__(self, facts: Sequence[FileFacts], index: ModuleIndex) -> None:
+    def __init__(
+        self,
+        facts: Sequence[FileFacts],
+        index: ModuleIndex,
+        type_inference: str = TYPE_INFERENCE_ANNOTATION,
+    ) -> None:
+        if type_inference not in TYPE_INFERENCE_LEVELS:
+            raise ValueError(f"unknown type_inference level: {type_inference!r}")
         self.index = index
+        # Which local type facts may be used (docs/R14B_PLAN.md section 6). It is off
+        # while the patches are collected: inference must not change what is patched.
+        # تا پایان جمع‌آوری patchها خاموش است تا استنتاج چیزی را patch‌شده نکند.
+        self.type_inference = type_inference
+        self._infer = False
+        self._typed_cache: dict[tuple[str, int, str], tuple[str, str] | None] = {}
+        self._typing_now: set[tuple[str, int, str]] = set()
         self.t = _Tables()
         for item in facts:
             self.t.by_path[item.path] = item
@@ -248,6 +274,7 @@ class Resolver:
         self._transparent: dict[str, bool] = {}
         self._bases: dict[str, tuple[list[str], bool, bool]] = {}
         self._collect_patches(facts)
+        self._infer = type_inference != TYPE_INFERENCE_OFF
 
     # --- modules -------------------------------------------------------------------
 
@@ -727,8 +754,79 @@ class Resolver:
                 return _none(R_LOCAL)
         if len(bindings) > 1:
             return self._ambiguous(bindings, facts, owner, depth)
+        if (
+            self._infer
+            and rest
+            and not skip
+            and bindings[0].kind == B_OTHER
+            and owner.kind == "function"
+            and root in owner.typed
+            and owner.adds.get(root, 0) == 1
+        ):
+            typed = self._typed_member(facts, owner, root, rest)
+            if typed is not None:
+                return typed
         value = self.value_of_binding(bindings[0], facts, owner, depth)
         return self.follow_attributes(value, rest, facts)
+
+    def _typed_class(
+        self, facts: FileFacts, owner: Scope, name: str
+    ) -> tuple[str, str] | None:
+        """(class id, where the annotation is written) of a typed name, or `None`.
+
+        The annotation must name exactly one repository class by the same binding rules
+        as every other name, and `Optional` and `Union` must really be the typing ones.
+        نام کلاس باید با همان قواعد انقیاد به یک کلاس مخزن برسد.
+        """
+        key = (facts.path, owner.id, name)
+        if key in self._typed_cache:
+            return self._typed_cache[key]
+        if key in self._typing_now:
+            return None
+        self._typing_now.add(key)
+        try:
+            typed = owner.typed[name]
+            result: tuple[str, str] | None = None
+            wrapper_ok = True
+            if typed.kind in ("optional", "union"):
+                head = self.resolve_chain(facts, typed.scope, typed.wrapper)
+                allowed = _OPTIONAL_NAMES if typed.kind == "optional" else _UNION_NAMES
+                wrapper_ok = head.kind == "external" and head.target in allowed
+            if wrapper_ok:
+                value = self.resolve_chain(facts, typed.scope, typed.chain)
+                if value.kind == "symbol":
+                    info = self.t.symbols.get(value.target)
+                    if info is not None and info.symbol.kind == SYM_CLASS:
+                        result = (value.target, typed.origin)
+        finally:
+            self._typing_now.discard(key)
+        self._typed_cache[key] = result
+        return result
+
+    def _typed_member(
+        self, facts: FileFacts, owner: Scope, name: str, rest: tuple[str, ...]
+    ) -> Value | None:
+        """`name.attr...` where `name` is annotated with a repository class.
+
+        Only a resolved symbol is returned; every other outcome falls back to the
+        existing behaviour (a local binding), so inference never turns a site that was
+        counted into a different kind of record, it only resolves more of them.
+        The confidence is `probable` at most: an annotation is not enforced.
+        فقط نماد حل‌شده برمی‌گردد و بقیه‌ی حالت‌ها مثل قبل می‌مانند؛ اطمینان حداکثر probable.
+        """
+        found = self._typed_class(facts, owner, name)
+        if found is None:
+            return None
+        class_id, origin = found
+        value = self.follow_attributes(Value("self", target=class_id), rest, facts)
+        if value.kind != "symbol":
+            return None
+        return _replace(
+            value,
+            confidence=weaker(value.confidence, CONF_PROBABLE),
+            method=METHOD_ANNOTATION_TYPE,
+            note=f"type of `{name}` from the annotation at {origin}",
+        )
 
     def _super_member(self, enclosing: str, rest: tuple[str, ...]) -> Value:
         info = self.t.symbols.get(enclosing)
@@ -818,6 +916,7 @@ class Resolver:
         # The chains resolved before every patch was known: forget them.
         # زنجیره‌ها پیش از شناخت همه‌ی patchها حل شده بودند؛ فراموش می‌شوند.
         self._chain_cache.clear()
+        self._typed_cache.clear()
         self._transparent.clear()
         self._bases.clear()
 

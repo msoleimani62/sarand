@@ -123,6 +123,28 @@ class Binding:
     self_class: str = ""
 
 
+@dataclass(frozen=True)
+class TypedName:
+    """The explicit annotation of a function parameter or of an annotated local name
+    (R14-B slice A, docs/R14B_PLAN.md section 6.2). `chain` is the written chain of the
+    class, `wrapper` the written chain of `Optional` or `Union` when the annotation is
+    `Optional[C]` or `Union[C, None]` (empty otherwise), `kind` the shape (`plain`,
+    `optional`, `union`, `pipe`), `scope` the scope the chains are looked up in and
+    `origin` where the annotation is written (`path:line`).
+
+    The annotation of a parameter or of an annotated local name; nothing here says the
+    annotation is true: it is only a claim the resolver turns into a `probable` fact.
+
+    حاشیه‌نویسی صریح یک پارامتر یا نام محلی؛ فقط یک ادعاست و در حل‌کننده `probable` می‌شود.
+    """
+
+    chain: tuple[str, ...]
+    wrapper: tuple[str, ...]
+    kind: str
+    scope: int
+    origin: str
+
+
 @dataclass
 class Scope:
     id: int
@@ -130,8 +152,15 @@ class Scope:
     parent: int  # -1 for the module scope
     bindings: dict[str, list[Binding]] = field(default_factory=dict)
     stars: list[tuple[str, int]] = field(default_factory=list)  # (module, level)
+    # How many times a name was bound in this scope, counted even when the binding is
+    # equal to an earlier one (the list above holds each distinct binding once). A typed
+    # name is trusted only when it was bound exactly once.
+    # تعداد انقیادهای هر نام، حتی اگر با انقیاد قبلی برابر باشد؛ نام تایپ‌دار فقط با یک انقیاد معتبر است.
+    adds: dict[str, int] = field(default_factory=dict)
+    typed: dict[str, TypedName] = field(default_factory=dict)
 
     def add(self, name: str, binding: Binding) -> None:
+        self.adds[name] = self.adds.get(name, 0) + 1
         found = self.bindings.setdefault(name, [])
         if binding not in found:
             found.append(binding)
@@ -252,6 +281,55 @@ def _base_chain(node: ast.expr) -> tuple[str, ...] | None:
     if isinstance(node, ast.Subscript):
         return chain_of(node.value)
     return chain_of(node)
+
+
+def _is_none(node: ast.expr) -> bool:
+    return isinstance(node, ast.Constant) and node.value is None
+
+
+def annotation_shape(
+    node: ast.expr | None,
+) -> tuple[tuple[str, ...], tuple[str, ...], str] | None:
+    """(class chain, wrapper chain, kind) of an annotation sarand may use, else `None`.
+
+    Accepted: `C` and `mod.C` (`plain`), `Optional[C]` (`optional`), `Union[C, None]` and
+    `Union[None, C]` (`union`), `C | None` and `None | C` (`pipe`). Everything else (a
+    string, `list[C]`, a union of several classes, a call) is not read.
+    Whether `Optional` and `Union` really are the typing ones is decided later, by name
+    binding.
+
+    شکل‌های پذیرفته‌شده‌ی annotation؛ هر چیز دیگر خوانده نمی‌شود.
+    """
+    if node is None:
+        return None
+    plain = chain_of(node)
+    if plain is not None:
+        return plain, (), "plain"
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        for kept, other in ((node.left, node.right), (node.right, node.left)):
+            if _is_none(other):
+                inner = chain_of(kept)
+                if inner is not None:
+                    return inner, (), "pipe"
+        return None
+    if isinstance(node, ast.Subscript):
+        head = chain_of(node.value)
+        if head is None:
+            return None
+        inner_node = node.slice
+        if isinstance(inner_node, ast.Tuple):
+            parts = inner_node.elts
+            if len(parts) == 2:
+                for kept, other in ((parts[0], parts[1]), (parts[1], parts[0])):
+                    if _is_none(other):
+                        inner = chain_of(kept)
+                        if inner is not None:
+                            return inner, head, "union"
+            return None
+        inner = chain_of(inner_node)
+        if inner is not None:
+            return inner, head, "optional"
+    return None
 
 
 def _parameter_nodes(args: ast.arguments) -> list[ast.arg]:
@@ -588,6 +666,16 @@ class _FactsWalker:
             return
         if scope.kind not in ("module", "class"):
             scope.add(name, Binding(B_OTHER))
+            if scope.kind == "function" and isinstance(node, ast.AnnAssign):
+                shape = annotation_shape(node.annotation)
+                if shape is not None:
+                    scope.typed[name] = TypedName(
+                        chain=shape[0],
+                        wrapper=shape[1],
+                        kind=shape[2],
+                        scope=scope.id,
+                        origin=f"{self.path}:{node.lineno}",
+                    )
             return
         if scope.kind == "module" and name == "__all__":
             self._all_bindings += 1
@@ -1013,6 +1101,18 @@ class _FactsWalker:
                 )
             else:
                 own.add(parameter.arg, Binding(B_OTHER))
+                # `*args: C` and `**kwargs: C` annotate the items, not the name itself.
+                # `*args: C` و `**kwargs: C` عنصرها را حاشیه‌نویسی می‌کنند، نه خود نام را.
+                if parameter is not args.vararg and parameter is not args.kwarg:
+                    shape = annotation_shape(parameter.annotation)
+                    if shape is not None:
+                        own.typed[parameter.arg] = TypedName(
+                            chain=shape[0],
+                            wrapper=shape[1],
+                            kind=shape[2],
+                            scope=scope.id,
+                            origin=f"{self.path}:{parameter.lineno}",
+                        )
         self.declare_block(
             node.body, own, False, f"{symbol.qualname}.<locals>.", symbol.id, escaped
         )
