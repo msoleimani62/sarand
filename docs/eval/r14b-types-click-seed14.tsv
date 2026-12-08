@@ -1,0 +1,51 @@
+verdict	note	row	use	kind	source	target	annotation	evidence
+correct		1	src/click/core.py:490	references	click.core:Context.__init__	click.core:Context.token_normalize_func	parent: Context | None = None,	parent.token_normalize_func
+correct		2	src/click/decorators.py:584	calls	click.decorators:custom_version_option.<locals>.show_version	click.core:Context.exit	def show_version(ctx: Context, param: Parameter, value: bool) -> None:	ctx.exit
+correct		3	src/click/shell_completion.py:648	calls	click.shell_completion:_is_incomplete_argument	click.core:Context.get_parameter_source	def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:	ctx.get_parameter_source
+correct		4	src/click/shell_completion.py:778	references	click.shell_completion:_resolve_incomplete	click.core:Context.command	ctx: Context, args: list[str], incomplete: str	ctx.command
+correct		5	src/click/exceptions.py:336	calls	click.exceptions:NoArgsIsHelpError.__init__	click.core:Context.get_help	def __init__(self, ctx: Context) -> None:	ctx.get_help
+correct		6	src/click/core.py:3637	references	click.core:Option.get_help_extra	click.core:Context.show_default	def get_help_extra(self, ctx: Context) -> types.OptionHelpExtra:	ctx.show_default
+correct		7	src/click/core.py:1350	calls	click.core:Command.format_epilog	click.formatting:HelpFormatter.indentation	def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:	formatter.indentation
+correct		8	src/click/core.py:1408	references	click.core:Command.parse_args	click.core:Context.params	def parse_args(self, ctx: Context, args: list[str]) -> list[str]:	ctx.params
+correct		9	src/click/shell_completion.py:688	references	click.shell_completion:_is_incomplete_option	click.core:Parameter.opts	def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bool:	param.opts
+correct		10	src/click/core.py:1351	calls	click.core:Command.format_epilog	click.formatting:HelpFormatter.write_text	def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:	formatter.write_text
+correct		11	src/click/core.py:1437	calls	click.core:Command.invoke	click.core:Context.invoke	def invoke(self, ctx: Context) -> t.Any:	ctx.invoke
+correct		12	src/click/shell_completion.py:681	references	click.shell_completion:_is_incomplete_option	click.core:Parameter.nargs	def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bool:	param.nargs
+correct		13	src/click/core.py:450	references	click.core:Context.__init__	click.core:Command.allow_extra_args	command: Command,	command.allow_extra_args
+correct		14	src/click/parser.py:121	references	click.parser:_normalize_opt	click.core:Context.token_normalize_func	def _normalize_opt(opt: str, ctx: Context | None) -> str:	ctx.token_normalize_func
+correct		15	src/click/core.py:2846	references	click.core:Parameter.process_value	click.core:Context.params	def process_value(self, ctx: Context, value: t.Any) -> t.Any:	ctx.params
+correct		16	src/click/core.py:1437	references	click.core:Command.invoke	click.core:Context.params	def invoke(self, ctx: Context) -> t.Any:	ctx.params
+correct		17	src/click/core.py:2941	calls	click.core:Parameter.handle_parse_result	click.core:Context.set_parameter_source	self, ctx: Context, opts: cabc.Mapping[str, t.Any], args: list[str]	ctx.set_parameter_source
+correct		18	src/click/shell_completion.py:645	references	click.shell_completion:_is_incomplete_argument	click.core:Parameter.name	def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:	param.name
+correct		19	src/click/core.py:2060	references	click.core:Group.invoke	click.core:Context.args	def invoke(self, ctx: Context) -> t.Any:	ctx.args
+correct		20	src/click/shell_completion.py:648	references	click.shell_completion:_is_incomplete_argument	click.core:Parameter.name	def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:	param.name
+correct		21	src/click/core.py:522	references	click.core:Context.__init__	click.core:Context.color	parent: Context | None = None,	parent.color
+correct		22	src/click/core.py:1391	references	click.core:Command.parse_args	click.core:Context.resilient_parsing	def parse_args(self, ctx: Context, args: list[str]) -> list[str]:	ctx.resilient_parsing
+correct		23	src/click/core.py:1341	calls	click.core:Command.format_arguments	click.formatting:HelpFormatter.section	def format_arguments(self, ctx: Context, formatter: HelpFormatter) -> None:	formatter.section
+correct		24	src/click/core.py:1830	references	click.core:Group.add_command	click.core:Command.name	def add_command(self, cmd: Command, name: str | None = None) -> None:	cmd.name
+correct		25	src/click/core.py:2041	references	click.core:Group.parse_args	click.core:Context.args	def parse_args(self, ctx: Context, args: list[str]) -> list[str]:	ctx.args
+correct		26	src/click/shell_completion.py:650	references	click.shell_completion:_is_incomplete_argument	click.core:Parameter.nargs	def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:	param.nargs
+correct		27	src/click/core.py:2046	calls	click.core:Group.invoke.<locals>._process_result	click.core:Context.invoke	def invoke(self, ctx: Context) -> t.Any:	ctx.invoke
+correct		28	src/click/decorators.py:609	calls	click.decorators:help_option.<locals>.show_help	click.core:Context.get_help	def show_help(ctx: Context, param: Parameter, value: bool) -> None:	ctx.get_help
+correct		29	src/click/decorators.py:609	references	click.decorators:help_option.<locals>.show_help	click.core:Context.color	def show_help(ctx: Context, param: Parameter, value: bool) -> None:	ctx.color
+correct		30	src/click/core.py:3621	references	click.core:Option.get_help_extra	click.core:Context.resilient_parsing	def get_help_extra(self, ctx: Context) -> types.OptionHelpExtra:	ctx.resilient_parsing
+correct		31	src/click/core.py:1188	calls	click.core:Command.format_usage	click.formatting:HelpFormatter.write_usage	def format_usage(self, ctx: Context, formatter: HelpFormatter) -> None:	formatter.write_usage
+correct		32	src/click/core.py:1188	references	click.core:Command.format_usage	click.core:Context.command_path	def format_usage(self, ctx: Context, formatter: HelpFormatter) -> None:	ctx.command_path
+correct		33	src/click/core.py:3994	calls	click.core:Argument.add_to_parser	click.parser:_OptionParser.add_argument	def add_to_parser(self, parser: _OptionParser, ctx: Context) -> None:	parser.add_argument
+correct		34	src/click/core.py:1410	references	click.core:Command.parse_args	click.core:Context.allow_extra_args	def parse_args(self, ctx: Context, args: list[str]) -> list[str]:	ctx.allow_extra_args
+correct		35	src/click/core.py:1210	references	click.core:Command.get_help_option_names	click.core:Context.help_option_names	def get_help_option_names(self, ctx: Context) -> list[str]:	ctx.help_option_names
+correct		36	src/click/core.py:84	references	click.core:_check_nested_chain	click.core:Group.chain	base_command: Group, cmd_name: str, cmd: Command, register: bool = False	base_command.chain
+correct		37	src/click/core.py:443	references	click.core:Context.__init__	click.core:Context.max_content_width	parent: Context | None = None,	parent.max_content_width
+correct		38	src/click/shell_completion.py:647	references	click.shell_completion:_is_incomplete_argument	click.core:Parameter.nargs	def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:	param.nargs
+correct		39	src/click/core.py:2027	calls	click.core:Group.format_commands	click.formatting:HelpFormatter.write_dl	def format_commands(self, ctx: Context, formatter: HelpFormatter) -> None:	formatter.write_dl
+correct		40	src/click/core.py:192	references	click.core:iter_params_for_processing.<locals>.sort_key	click.core:Parameter.is_eager	def sort_key(item: Parameter) -> tuple[bool, float]:	item.is_eager
+correct		41	src/click/core.py:459	references	click.core:Context.__init__	click.core:Command.allow_interspersed_args	command: Command,	command.allow_interspersed_args
+correct		42	src/click/decorators.py:542	calls	click.decorators:version_option.<locals>.callback	click.core:Context.exit	def callback(ctx: Context, param: Parameter, value: bool) -> None:	ctx.exit
+correct		43	src/click/core.py:1328	calls	click.core:Command.format_options	click.formatting:HelpFormatter.section	def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:	formatter.section
+correct		44	src/click/core.py:2049	references	click.core:Group.invoke	click.core:Context._protected_args	def invoke(self, ctx: Context) -> t.Any:	ctx._protected_args
+correct		45	src/click/core.py:2121	references	click.core:Group.resolve_command	click.core:Context.token_normalize_func	self, ctx: Context, args: list[str]	ctx.token_normalize_func
+correct		46	src/click/core.py:2699	calls	click.core:Parameter.consume_value	click.core:Context._default_map_has	self, ctx: Context, opts: cabc.Mapping[str, t.Any]	ctx._default_map_has
+correct		47	src/click/types.py:400	references	click.types:Choice.normalize_choice	click.core:Context.token_normalize_func	def normalize_choice(self, choice: object, ctx: Context | None) -> str:	ctx.token_normalize_func
+correct		48	src/click/shell_completion.py:796	references	click.shell_completion:_resolve_incomplete	click.core:Context.command	ctx: Context, args: list[str], incomplete: str	ctx.command
+correct		49	src/click/core.py:418	references	click.core:Context.__init__	click.core:Context.default_map	parent: Context | None = None,	parent.default_map
+correct		50	src/click/core.py:2698	calls	click.core:Parameter.consume_value	click.core:Context.lookup_default	self, ctx: Context, opts: cabc.Mapping[str, t.Any]	ctx.lookup_default

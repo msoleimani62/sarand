@@ -1,6 +1,6 @@
 # R14-B, slice B4: local types from annotations
 
-Status: **implemented, evidence on one project (sarand), second project pending.** The
+Status: **implemented, evidence on two projects (sarand and click).** The
 design is `docs/R14B_PLAN.md` section 6.2 (slice A of D2-c). Written 2026-12-08.
 
 ## What changed
@@ -55,11 +55,33 @@ one of its repository bases). Result: **50 correct, 0 wrong**; in all 50 the cla
 the target also appears in the annotation line. One reviewer, 50 rows: an estimate; with
 0 wrong in 50 the data cannot exclude an error rate of a few percent.
 
+## Second project: click
+
+Tree: `pallets/click` at commit `08b803cf32ceb2ae6a772c62d5da42757a897d44` (shallow clone,
+179 files, 2,546 symbols), the same script and seed 14; the rows are in
+`docs/eval/r14b-types-click-seed14.tsv` (verdict column filled).
+
+| Measure | Result |
+|---|---|
+| Relations without / with inference | 4,316 / 4,425 |
+| Added | 109 (65 `references`, 44 `calls`), all `annotation-type`, all `probable` |
+| Superset property | holds |
+| Symbols, edges, cycles, entry points, files | identical |
+| `local_binding` untracked sites | 1,602 to 1,550 (52 fewer) |
+| Build time on the phone (Python 3.14.6), one run each | 3.27 s to 3.31 s |
+
+Sample: 50 of the 109 added relations. Result by the same rule as above: **50 correct, 0
+wrong**; in all 50 the class named by the target also appears in the annotation line
+(`Context`, `Parameter`, `Command`, `Group`, `HelpFormatter`, `_OptionParser`). The rows
+concentrate on a few classes (most receivers are `ctx: Context`), so this sample says less
+about variety than its size suggests. Annotations of the form `Context | None` and
+`Optional`-like unions appear in the sample and resolve correctly.
+
 ## Limits and what is not shown
 
-- One project. The plan asks for a second one (click) and a larger one; the review script
-  is in the repository so the same sample can be drawn anywhere. Until that runs, criterion
-  11 of the plan stays pending, not passed.
+- Two projects, one reviewer, 50 rows each: estimates. A larger project (pip, setuptools)
+  and a project with little annotation are not evaluated; the plan's criterion 11 is met
+  for sarand and click only.
 - An annotation is not enforced: a wrong annotation gives a wrong `probable` edge. That is
   why the confidence is never `definite`.
 - The false-negative side (annotated names that are not resolved, for example classes with

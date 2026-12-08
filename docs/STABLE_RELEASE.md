@@ -85,7 +85,7 @@ period.
 | ID | Work | State |
 |---|---|---|
 | D1 | `__getattr__` rule: an attribute the class assigns is not `unknown` | Done (CHANGELOG) |
-| D2 | Local type inference in R14-B: first annotations (`probable`), then constructor assignments | Slice A (annotations) done in B4, evidence on one project; slice B (constructors) open, plan in `docs/R14B_PLAN.md` section 6 |
+| D2 | Local type inference in R14-B: first annotations (`probable`), then constructor assignments | Slice A (annotations) done in B4, evidence on two projects; slice B (constructors) open, plan in `docs/R14B_PLAN.md` section 6 |
 | D5 | R14-B plan: architecture, change impact and test mapping, documented first | Done: `docs/R14B_PLAN.md` |
 | D7 | `relevant_source` marker weights aligned with the actionable markers of `health` | Done (CHANGELOG) |
 | D8 | `report_generation_failure`: produce it from a real path or remove it | Done: produced by the PDF fallback report (CHANGELOG) |
