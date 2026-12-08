@@ -8,6 +8,9 @@ version may include behaviour changes.
 
 ### Added
 
+- **D11 evidence (`docs/R14_D11_RAMZ_COMPARISON.md`).** Why the suppressed markers on
+  Ramz went from 8 to 11 between 0.7.0 and 0.9.0: the skipped files are the same, only the
+  second keyword of a line is now counted. Documentation only.
 - **R14-B plan (`docs/R14B_PLAN.md`).** The design of architecture findings, change impact,
   test mapping and local type inference (annotations first, then constructor assignments),
   with the operational definitions of the impact classes, the acceptance gate and the

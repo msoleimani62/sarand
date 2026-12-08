@@ -90,7 +90,7 @@ period.
 | D7 | `relevant_source` marker weights aligned with the actionable markers of `health` | Done (CHANGELOG) |
 | D8 | `report_generation_failure`: produce it from a real path or remove it | Done: produced by the PDF fallback report (CHANGELOG) |
 | D9 | Validate SARIF output against the official 2.1.0 schema in CI | Done: CI job `sarif` (first run to be confirmed) |
-| D11 | Explain the 8 to 11 suppressed markers on Ramz with a comparison of two sarand versions | Open (0.9.0 report received; the older version's report is needed) |
+| D11 | Explain the 8 to 11 suppressed markers on Ramz with a comparison of two sarand versions | Done: `docs/R14_D11_RAMZ_COMPARISON.md` (the second keyword of a line is now counted) |
 | B | R14-B implementation | Open |
 | C | R14-C AI context packs | Open |
 | D2 stage | R14-D2 incremental analysis equal to a full scan | Open |
