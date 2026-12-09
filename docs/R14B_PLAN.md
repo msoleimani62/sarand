@@ -641,5 +641,5 @@ the result. Stages after R14-B (C, D2, E, F) do not start before the R14-B gate 
 |---|---|
 | B0 | This document |
 | B4 | Implemented, evidence on sarand and click (50 of 50 sampled relations correct in each): `docs/R14B_SLICE_B4_REPORT.md` |
-| B5 | Implemented, evidence on sarand (50 of 50 sampled `constructor-type` relations correct), click pending: `docs/R14B_SLICE_B5_REPORT.md` |
+| B5 | Implemented, evidence on sarand and click (50 of 50 sampled `constructor-type` relations correct in each): `docs/R14B_SLICE_B5_REPORT.md` |
 | B1 to B3, B6, B7 | Not started |

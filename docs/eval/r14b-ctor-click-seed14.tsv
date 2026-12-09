@@ -1,0 +1,51 @@
+verdict	note	row	use	kind	source	target	type_source	evidence
+correct		1	tests/test_context.py:252	calls	test_context:test_hiding_of_unset_sentinel_in_callbacks	click.testing:CliRunner.invoke	runner = click.testing.CliRunner()	runner.invoke
+correct		2	tests/test_testing.py:803	calls	test_testing:test_capture_fd_stale_reference	click.testing:CliRunner.invoke	runner = CliRunner(capture="fd")	runner.invoke
+correct		3	tests/test_testing.py:221	calls	test_testing:test_catch_exceptions	click.testing:CliRunner.invoke	runner = CliRunner()	runner.invoke
+correct		4	tests/test_options.py:94	calls	test_options:test_help_spec	click.core:Option.get_help_record	opt = click.Option(param_decls, hidden=hidden, **kwargs)	opt.get_help_record
+correct		5	tests/test_options.py:681	references	test_options:test_multiple_default_type	click.core:Parameter.multiple	opt = click.Option(["-a"], multiple=True, default=(1, 2))	opt.multiple
+correct		6	tests/test_options.py:116	references	test_options:test_spec	click.core:Parameter.name	opt = click.Option(param_decls)	opt.name
+correct		7	tests/test_options.py:691	references	test_options:test_multiple_default_composite_type	click.core:Option.type	opt = click.Option(["-a"], multiple=True, default=[(1, "a")])	opt.type
+correct		8	tests/test_commands.py:53	references	test_commands:test_forwarded_params_consistency.<locals>.second	click.core:Group.command	cli = click.Group()	cli.command()
+correct		9	tests/test_stream_lifecycle.py:287	calls	test_stream_lifecycle:test_logging_with_cli_log_level	click.testing:CliRunner.invoke	runner = CliRunner()	runner.invoke
+correct		10	tests/test_options.py:715	references	test_options:test_type_from_default_container	click.core:Option.type	opt = click.Option(["-a"], default=default)	opt.type
+correct		11	tests/test_stream_lifecycle.py:372	calls	test_stream_lifecycle:test_sequential_threaded_invokes	click.testing:CliRunner.invoke	runner = CliRunner()	runner.invoke
+correct		12	tests/test_options.py:1754	calls	test_options:test_show_default_precedence	click.core:Option.get_help_record	opt = click.Option("-a", default=1, help="value", show_default=opt_value)	opt.get_help_record
+correct		13	tests/test_options.py:1753	calls	test_options:test_show_default_precedence	click.core:Option.get_help_extra	opt = click.Option("-a", default=1, help="value", show_default=opt_value)	opt.get_help_extra
+correct		14	tests/test_context.py:307	references	test_context:test_context_pushing	click.core:Context._depth	ctx = click.Context(cli)	ctx._depth
+correct		15	tests/test_options.py:124	references	test_options:test_spec_with_explicit_name	click.core:Parameter.name	opt = click.Option(["--times", "repeat_count"])	opt.name
+correct		16	tests/test_formatting.py:710	calls	test_formatting:test_help_formatter_write_usage_keeps_arguments_whole	click.formatting:HelpFormatter.getvalue	f = click.HelpFormatter(width=width)	f.getvalue
+correct		17	tests/test_options.py:794	calls	test_options:test_intrange_default_help_text	click.core:Option.get_help_extra	option = click.Option(["--num"], type=type, show_default=True, default=2)	option.get_help_extra
+correct		18	tests/test_options.py:1658	calls	test_options:test_hide_false_default_boolean_flag_value	click.core:Option.get_help_extra	opt = click.Option(	opt.get_help_extra
+correct		19	tests/test_options.py:123	references	test_options:test_spec_with_explicit_name	click.core:Parameter.spec	opt = click.Option(["--times", "repeat_count"])	opt.spec
+correct		20	tests/test_options.py:1659	calls	test_options:test_hide_false_default_boolean_flag_value	click.core:Option.get_help_record	opt = click.Option(	opt.get_help_record
+correct		21	tests/test_testing.py:47	calls	test_testing:test_echo_stdin_stream	click.testing:CliRunner.invoke	runner = CliRunner(echo_stdin=True)	runner.invoke
+correct		22	tests/test_custom_classes.py:16	calls	test_custom_classes:test_command_context_class	click.core:Command.make_context	command = CustomCommand("test")	command.make_context
+correct		23	tests/test_custom_classes.py:96	calls	test_custom_classes:test_group_group_class	click.core:Group.group	group = CustomGroup()	group.group
+correct		24	tests/test_testing.py:395	calls	test_testing:test_env	click.testing:CliRunner.invoke	runner = CliRunner()	runner.invoke
+correct		25	tests/test_options.py:682	references	test_options:test_multiple_default_type	click.core:Option.type	opt = click.Option(["-a"], multiple=True, default=(1, 2))	opt.type
+correct		26	tests/test_custom_classes.py:98	calls	test_custom_classes:test_group_group_class	click.core:Group.command	group = CustomGroup()	group.command
+correct		27	src/click/termui.py:919	calls	click.termui:edit	click._termui_impl:Editor.edit_files	ed = Editor(editor=editor, env=env, require_save=require_save, extension=extension)	ed.edit_files
+correct		28	tests/test_commands.py:47	references	test_commands:test_forwarded_params_consistency.<locals>.first	click.core:Group.command	cli = click.Group()	cli.command()
+correct		29	tests/test_context.py:529	calls	test_context:test_with_resource	click.core:Context.scope	ctx = click.Context(click.Command("test"))	ctx.scope
+correct		30	tests/test_options.py:1128	calls	test_options:test_required_option	click.core:Option.process_value	argument = click.Option(["-a"], required=True)	argument.process_value
+correct		31	tests/test_arguments.py:640	calls	test_arguments:test_required_argument	click.core:Parameter.process_value	argument = click.Argument(["a"], required=True)	argument.process_value
+correct		32	tests/test_commands.py:466	calls	test_commands:test_get_help_option_names	click.core:Command.get_help_option_names	cli = click.Command("cli", params=[click.Option(decls) for decls in params])	cli.get_help_option_names
+correct		33	tests/test_testing.py:411	calls	test_testing:test_stderr	click.testing:CliRunner.invoke	runner_mix = CliRunner()	runner_mix.invoke
+correct		34	tests/test_formatting.py:642	calls	test_formatting:test_help_formatter_write_usage	click.formatting:HelpFormatter.write_usage	f = click.HelpFormatter(**formatter_kwargs)	f.write_usage
+correct		35	tests/test_options.py:1720	calls	test_options:test_do_not_show_no_default	click.core:Option.get_help_record	opt = click.Option(["--limit"], show_default=True)	opt.get_help_record
+correct		36	tests/test_options.py:2145	references	test_options:test_flag_auto_detection	click.core:Option.is_bool_flag	option = Option([opt_decls], **opt_params)	option.is_bool_flag
+correct		37	tests/test_stream_lifecycle.py:219	calls	test_stream_lifecycle:test_invoke_with_logger_and_prompt	click.testing:CliRunner.invoke	runner = CliRunner()	runner.invoke
+correct		38	tests/test_commands.py:702	references	test_commands:test_suggest_possible_commands.<locals>.push	click.core:Group.command	cli = click.Group()	cli.command()
+correct		39	tests/test_context.py:301	references	test_context:test_context_pushing.<locals>.test_callback	click.core:Context.call_on_close	ctx = click.Context(cli)	ctx.call_on_close
+correct		40	tests/test_options.py:1667	calls	test_options:test_show_default_string	click.core:Option.get_help_extra	opt = click.Option(["--limit"], show_default="unlimited")	opt.get_help_extra
+correct		41	tests/test_commands.py:647	references	test_commands:test_group_parse_args_collects_base_option_prefixes	click.core:Context._opt_prefixes	ctx = click.Context(group)	ctx._opt_prefixes
+correct		42	tests/test_stream_lifecycle.py:151	calls	test_stream_lifecycle:test_getvalue_after_isolation_exit	click.testing:CliRunner.invoke	runner = CliRunner()	runner.invoke
+correct		43	tests/test_arguments.py:890	calls	test_arguments:test_help_spec_matches_help_record	click.core:Argument.get_help_record	arg = click.Argument(["filename"], help=help_text)	arg.get_help_record
+correct		44	tests/test_options.py:1711	calls	test_options:test_show_default_with_empty_string	click.core:Option.get_help_record	opt = click.Option(["--limit"], default=default, show_default=True)	opt.get_help_record
+correct		45	tests/test_stream_lifecycle.py:203	calls	test_stream_lifecycle:test_invoke_with_logger_warning	click.testing:CliRunner.invoke	runner = CliRunner()	runner.invoke
+correct		46	tests/test_options.py:91	calls	test_options:test_help_spec	click.core:Option.get_help_spec	opt = click.Option(param_decls, hidden=hidden, **kwargs)	opt.get_help_spec
+correct		47	tests/test_testing.py:883	calls	test_testing:test_capture_sys_fileno_raises	click.testing:CliRunner.invoke	runner = CliRunner(capture="sys")	runner.invoke
+correct		48	tests/test_testing.py:284	calls	test_testing:test_with_color_errors	click.testing:CliRunner.invoke	runner = CliRunner()	runner.invoke
+correct		49	tests/test_termui.py:325	calls	test_termui:test_progressbar_update.<locals>.cli	test_termui:FakeClock.advance_time	fake_clock = FakeClock()	fake_clock.advance_time
+correct		50	tests/test_context.py:571	calls	test_context:test_with_resource_exception	click.core:Context.with_resource	ctx = click.Context(click.Command("test"))	ctx.with_resource
