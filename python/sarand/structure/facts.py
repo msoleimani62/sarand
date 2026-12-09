@@ -145,6 +145,20 @@ class TypedName:
     origin: str
 
 
+@dataclass(frozen=True)
+class BuiltName:
+    """A name bound by `name = C(...)` as a direct statement of a function body
+    (R14-B slice B, docs/R14B_PLAN.md section 6.3). `chain` is the written chain of the
+    callee, `scope` the scope it is looked up in and `origin` where the call is written.
+
+    نامی که با `name = C(...)` به‌صورت دستور مستقیم بدنه‌ی تابع بسته شده است.
+    """
+
+    chain: tuple[str, ...]
+    scope: int
+    origin: str
+
+
 @dataclass
 class Scope:
     id: int
@@ -158,6 +172,7 @@ class Scope:
     # تعداد انقیادهای هر نام، حتی اگر با انقیاد قبلی برابر باشد؛ نام تایپ‌دار فقط با یک انقیاد معتبر است.
     adds: dict[str, int] = field(default_factory=dict)
     typed: dict[str, TypedName] = field(default_factory=dict)
+    built: dict[str, BuiltName] = field(default_factory=dict)
 
     def add(self, name: str, binding: Binding) -> None:
         self.adds[name] = self.adds.get(name, 0) + 1
@@ -666,6 +681,18 @@ class _FactsWalker:
             return
         if scope.kind not in ("module", "class"):
             scope.add(name, Binding(B_OTHER))
+            if (
+                scope.kind == "function"
+                and not conditional
+                and isinstance(value, ast.Call)
+            ):
+                callee = chain_of(value.func)
+                if callee is not None:
+                    scope.built[name] = BuiltName(
+                        chain=callee,
+                        scope=scope.id,
+                        origin=f"{self.path}:{node.lineno}",
+                    )
             if scope.kind == "function" and isinstance(node, ast.AnnAssign):
                 shape = annotation_shape(node.annotation)
                 if shape is not None:

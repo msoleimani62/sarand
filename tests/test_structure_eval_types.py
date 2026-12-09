@@ -41,7 +41,8 @@ def test_the_script_reports_the_superset_and_writes_a_reviewable_sample(
     summary = module.evaluate(project, 14, 50, out)
     assert summary["added"] == 1
     assert summary["superset"] is True
-    assert summary["added_all_annotation_type"] is True
+    assert summary["added_all_inferred"] is True
+    assert summary["added_by_method"] == {"annotation-type": 1}
     assert summary["added_all_probable"] is True
     assert summary["other_records_equal"] is True
     assert summary["local_binding_on"] == summary["local_binding_off"] - 1

@@ -70,6 +70,7 @@ from sarand.structure.model import (
     ENDPOINT_SYMBOL,
     ENDPOINT_UNRESOLVED,
     METHOD_ANNOTATION_TYPE,
+    METHOD_CONSTRUCTOR_TYPE,
     REL_CALLS,
     REL_INHERITS,
     REL_REFERENCES,
@@ -143,7 +144,30 @@ TRANSPARENT_DECORATORS = frozenset(
 # چه مقدار اطلاعات نوع محلی را حل‌کننده می‌تواند به کار ببرد.
 TYPE_INFERENCE_OFF = "off"
 TYPE_INFERENCE_ANNOTATION = "annotation"
-TYPE_INFERENCE_LEVELS: tuple[str, ...] = (TYPE_INFERENCE_OFF, TYPE_INFERENCE_ANNOTATION)
+TYPE_INFERENCE_CONSTRUCTOR = "annotation+constructor"
+TYPE_INFERENCE_LEVELS: tuple[str, ...] = (
+    TYPE_INFERENCE_OFF,
+    TYPE_INFERENCE_ANNOTATION,
+    TYPE_INFERENCE_CONSTRUCTOR,
+)
+# External bases that cannot change what `C(...)` returns: a class with any other external
+# base may have a metaclass or a `__new__` sarand cannot see.
+# پایه‌های بیرونی که نتیجه‌ی `C(...)` را عوض نمی‌کنند؛ هر پایه‌ی بیرونی دیگر ممکن است
+# metaclass یا `__new__` ناشناخته بیاورد.
+_SAFE_EXTERNAL_BASES = frozenset(
+    {
+        "object",
+        "Exception",
+        "BaseException",
+        "RuntimeError",
+        "ValueError",
+        "TypeError",
+        "OSError",
+        "KeyError",
+        "LookupError",
+        "abc.ABC",
+    }
+)
 _OPTIONAL_NAMES = frozenset({"typing.Optional", "typing_extensions.Optional"})
 _UNION_NAMES = frozenset({"typing.Union", "typing_extensions.Union"})
 
@@ -244,7 +268,7 @@ class Resolver:
         self,
         facts: Sequence[FileFacts],
         index: ModuleIndex,
-        type_inference: str = TYPE_INFERENCE_ANNOTATION,
+        type_inference: str = TYPE_INFERENCE_CONSTRUCTOR,
     ) -> None:
         if type_inference not in TYPE_INFERENCE_LEVELS:
             raise ValueError(f"unknown type_inference level: {type_inference!r}")
@@ -255,6 +279,8 @@ class Resolver:
         self.type_inference = type_inference
         self._infer = False
         self._typed_cache: dict[tuple[str, int, str], tuple[str, str] | None] = {}
+        self._built_cache: dict[tuple[str, int, str], tuple[str, str] | None] = {}
+        self._plain_cache: dict[str, bool] = {}
         self._typing_now: set[tuple[str, int, str]] = set()
         self.t = _Tables()
         for item in facts:
@@ -766,6 +792,19 @@ class Resolver:
             typed = self._typed_member(facts, owner, root, rest)
             if typed is not None:
                 return typed
+        if (
+            self._infer
+            and self.type_inference == TYPE_INFERENCE_CONSTRUCTOR
+            and rest
+            and not skip
+            and bindings[0].kind == B_OTHER
+            and owner.kind == "function"
+            and root in owner.built
+            and owner.adds.get(root, 0) == 1
+        ):
+            built = self._built_member(facts, owner, root, rest)
+            if built is not None:
+                return built
         value = self.value_of_binding(bindings[0], facts, owner, depth)
         return self.follow_attributes(value, rest, facts)
 
@@ -802,6 +841,88 @@ class Resolver:
             self._typing_now.discard(key)
         self._typed_cache[key] = result
         return result
+
+    def _plain_class(self, class_id: str) -> bool:
+        """True when `C(...)` certainly makes an instance of exactly `C`: no metaclass,
+        no `__new__`, no decorator outside the transparent table, and every base either a
+        repository class that is plain too or an external one from a short safe list.
+
+        درست یعنی `C(...)` حتماً نمونه‌ای دقیقاً از `C` می‌سازد.
+        """
+        cached = self._plain_cache.get(class_id)
+        if cached is not None:
+            return cached
+        self._plain_cache[class_id] = False  # cycle guard
+        info = self.t.symbols[class_id]
+        facts = self.t.file_of[class_id]
+        ok = (
+            not info.metaclass
+            and self.transparent(info)
+            and self._own_member(class_id, "__new__") is None
+        )
+        if ok:
+            for chain in info.base_chains:
+                if chain is None:
+                    ok = False
+                    break
+                value = self.resolve_chain(facts, info.scope, chain, 0)
+                if value.kind == "symbol" and (
+                    self.t.symbols[value.target].symbol.kind == SYM_CLASS
+                ):
+                    if not self._plain_class(value.target):
+                        ok = False
+                        break
+                elif self._canonical_name(facts, info.scope, chain) not in (
+                    _SAFE_EXTERNAL_BASES
+                ):
+                    ok = False
+                    break
+        self._plain_cache[class_id] = ok
+        return ok
+
+    def _built_class(
+        self, facts: FileFacts, owner: Scope, name: str
+    ) -> tuple[str, str] | None:
+        """(class id, where the call is written) of a name bound once to `C(...)`."""
+        key = (facts.path, owner.id, name)
+        if key in self._built_cache:
+            return self._built_cache[key]
+        built = owner.built[name]
+        result: tuple[str, str] | None = None
+        value = self.resolve_chain(facts, built.scope, built.chain)
+        if value.kind == "symbol" and value.confidence == CONF_DEFINITE:
+            info = self.t.symbols.get(value.target)
+            if (
+                info is not None
+                and info.symbol.kind == SYM_CLASS
+                and self._plain_class(value.target)
+            ):
+                result = (value.target, built.origin)
+        self._built_cache[key] = result
+        return result
+
+    def _built_member(
+        self, facts: FileFacts, owner: Scope, name: str, rest: tuple[str, ...]
+    ) -> Value | None:
+        """`name.attr...` where `name` is bound once to `C(...)` in a function body.
+
+        Same contract as `_typed_member`: only a resolved symbol is returned, the
+        confidence is `probable` at most, everything else keeps the old behaviour.
+        قرارداد مثل `_typed_member`: فقط نماد حل‌شده و حداکثر probable.
+        """
+        found = self._built_class(facts, owner, name)
+        if found is None:
+            return None
+        class_id, origin = found
+        value = self.follow_attributes(Value("self", target=class_id), rest, facts)
+        if value.kind != "symbol":
+            return None
+        return _replace(
+            value,
+            confidence=weaker(value.confidence, CONF_PROBABLE),
+            method=METHOD_CONSTRUCTOR_TYPE,
+            note=f"type of `{name}` from the constructor call at {origin}",
+        )
 
     def _typed_member(
         self, facts: FileFacts, owner: Scope, name: str, rest: tuple[str, ...]
@@ -917,6 +1038,7 @@ class Resolver:
         # زنجیره‌ها پیش از شناخت همه‌ی patchها حل شده بودند؛ فراموش می‌شوند.
         self._chain_cache.clear()
         self._typed_cache.clear()
+        self._built_cache.clear()
         self._transparent.clear()
         self._bases.clear()
 

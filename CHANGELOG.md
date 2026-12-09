@@ -8,6 +8,14 @@ version may include behaviour changes.
 
 ### Added
 
+- **Structure: local types from constructor calls (R14-B slice B).** A name bound exactly
+  once in a function by `x = C(...)`, as a statement outside `if`, `for`, `while`, `except`,
+  `else` and `match` blocks, where `C` is a repository class that is certainly `C` when
+  called (no metaclass, no `__new__`, no unknown decorator, bases from a short safe list),
+  now resolves `x.attr` as a `probable` relation with the method `constructor-type`; an
+  accepted annotation on the same name wins. Module-level instances are not read. The
+  structure schema stays `5` (this and the annotation method are unreleased), and
+  `meta.type_inference` is now `annotation+constructor`. See `docs/STRUCTURE.md`.
 - **Structure: local types from annotations (R14-B slice A).** A method called, or an
   attribute read, on a parameter or an annotated local name whose annotation names one
   repository class (`C`, `mod.C`, `Optional[C]`, `Union[C, None]`, `C | None`) is now

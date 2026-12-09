@@ -198,7 +198,8 @@ eager (they run on some path). Otherwise it is listed as "lazy or type-only".
   relations and entry points, `3` added the symbol `fingerprint` and
   `meta.fingerprint_basis`, `4` makes `declared_in` name the manifest section and adds the
   `declared-distribution` resolution method, `5` adds `meta.type_inference` and the
-  `annotation-type` resolution method; no symbol record changed in `5`). They change
+  `annotation-type` and `constructor-type` resolution methods; no symbol record changed
+  in `5`). They change
   independently.
 - **Coordinates.** `line` is 1-based (0 = unknown). `col` and `end_col` are 0-based
   **UTF-8 byte offsets** in the line, exactly as `ast` reports them (`end_col` 0 =
@@ -254,10 +255,11 @@ newer syntax is `failed` on an older interpreter) and the standard-library sourc
 `--structure` also lists the **symbols** the source defines and the **relations** between
 them. Everything is read from `ast`; nothing is executed. A usage is resolved by name
 binding inside the repository (lexical scopes, import bindings, class bodies, base
-classes) and, since schema 5, by one kind of local type information: an explicit
-annotation (see "Local types from annotations"). Nothing else is inferred.
+classes) and, since schema 5, by two kinds of local type information: an explicit
+annotation and a single constructor call (see "Local types from annotations and
+constructor calls"). Nothing else is inferred.
 
-### Local types from annotations
+### Local types from annotations and constructor calls
 
 A parameter, or a local name written as `name: C = ...`, whose annotation names one
 repository class lets `name.attr` and `name.method()` resolve to that class's member. The
@@ -280,11 +282,27 @@ Used only when **all** of these hold, otherwise the site stays what it was:
   not resolved here, as before.
 
 Not read: string annotations, `list[C]` and other generics, unions of several classes,
-module-level annotated names, constructor calls (`x = C()`) and attributes of values.
+module-level annotated names and attributes of values.
+
+**Constructor calls.** A name bound exactly once in a function, by `x = C(...)` (also
+`a = b = C(...)`) as a statement that is not inside `if`, `for`, `while`, an `except` or
+`else` block or a `match` case, resolves `x.attr` to a member of `C` with the method
+`constructor-type`, confidence `probable`, and the note ``type of `x` from the constructor
+call at path:line``. Further conditions: `C` binds to exactly one repository class with
+confidence `definite`; the class has no `metaclass=`, no `__new__` (itself or a
+repository base) and no decorator outside the transparent table; every base is a
+repository class that satisfies the same, or one of `object`, `Exception`,
+`BaseException`, `RuntimeError`, `ValueError`, `TypeError`, `OSError`, `KeyError`,
+`LookupError`, `abc.ABC` (any other external base, `Generic[...]`, an unresolved base
+and a base with a metaclass make the class not certain). An accepted annotation on the
+same name wins over the call. A module-level or class-level `x = C()` is not read: other
+modules can rebind it.
+
 A missing relation still does not mean "does not exist". `meta.type_inference` is
-`annotation` (or `off` for a build made without it); a structural comparison of two sides
-built with different levels leaves the `annotation-type` relations out, because a relation
-the other side could not have found is not a change of the project.
+`annotation+constructor` (or `annotation`, or `off` for a build made with less); a
+structural comparison of two sides built with different levels leaves the relations of
+both methods out, because a relation the other side could not have found is not a change
+of the project.
 
 ### Symbols
 
@@ -437,7 +455,7 @@ All counts come from one place (`structure/serialize.py` and
 Comparing two runs (a baseline, R14-D), matching relations and entry points, and other
 languages. Known precision limits found by the evaluation: a method called on a local
 variable or parameter whose class is known only from a constructor call or an annotation
-is resolved only when it comes from an annotation (a constructor call is not read yet), and a class that defines `__getattr__` makes
+is resolved only when it comes from an annotation or from a single constructor call in a function (module-level instances are not read), and a class that defines `__getattr__` makes
 an attribute that is neither a class member nor assigned on `self` by the class or a
 repository base class `unknown`; an attribute the class assigns itself is an untracked
 `instance_attribute`. Python import constructs that remain unsupported

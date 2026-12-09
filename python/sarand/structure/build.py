@@ -60,7 +60,7 @@ from sarand.structure.model import (
     edge_sort_key,
 )
 from sarand.structure.python_extract import extract_imports
-from sarand.structure.resolve import TYPE_INFERENCE_ANNOTATION, Resolver
+from sarand.structure.resolve import TYPE_INFERENCE_CONSTRUCTOR, Resolver
 from sarand.structure.roots import (
     DeclaredRoot,
     declared_roots,
@@ -121,7 +121,7 @@ def build_structure(
     stdlib: frozenset[str] | None = None,
     reader: Callable[[Path, str], bytes | None] = _read,
     untracked: list[tuple[str, str, str]] | None = None,
-    type_inference: str = TYPE_INFERENCE_ANNOTATION,
+    type_inference: str = TYPE_INFERENCE_CONSTRUCTOR,
 ) -> StructureData:
     """Build the structure of the project under `root`.
 
@@ -131,7 +131,7 @@ def build_structure(
     list is given, receives one `(reason, location, evidence)` for every usage site that
     was counted and not stored (used by the evaluation; not part of the output).
     `type_inference` is the level of local type information the resolver may use
-    (`off` or `annotation`, docs/R14B_PLAN.md section 6); it is recorded in `meta`.
+    (`off`, `annotation` or `annotation+constructor`, docs/R14B_PLAN.md section 6); it is recorded in `meta`.
     """
     interpreter = platform.python_version()
     stdlib_names = stdlib if stdlib is not None else frozenset(sys.stdlib_module_names)

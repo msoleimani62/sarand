@@ -49,7 +49,7 @@ from sarand.structure.identity import (
     match_symbols,
     records_from_payload,
 )
-from sarand.structure.model import METHOD_ANNOTATION_TYPE
+from sarand.structure.model import INFERRED_METHODS
 from sarand.structure.snapshot import (
     PROBLEM_INCOMPATIBLE,
     Reference,
@@ -164,8 +164,8 @@ def compare_structures(old: Reference, new: Reference) -> StructureComparison:
     reasons = []
     if left_out:
         reasons.append(
-            f"{left_out} relation(s) of the method {METHOD_ANNOTATION_TYPE} were left "
-            "out: the two sides were built with different type inference"
+            f"{left_out} relation(s) made by type inference were left out: the two "
+            "sides were built with different type inference levels"
         )
     if uncertain:
         reasons.append(
@@ -262,7 +262,7 @@ def _align_type_inference(
     for ref in (old, new):
         relations = ref.structure.get("relations") or []
         kept = [
-            r for r in relations if r.get("resolution_method") != METHOD_ANNOTATION_TYPE
+            r for r in relations if r.get("resolution_method") not in INFERRED_METHODS
         ]
         if len(kept) == len(relations):
             sides.append(ref)

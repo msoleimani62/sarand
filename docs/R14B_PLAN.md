@@ -409,9 +409,18 @@ where:
   base, a fully resolved base chain (an unresolved base can bring `__new__` or a
   metaclass), and no decorator outside the transparent table (a class decorator can return
   anything);
-- the assignment is a direct statement of the function body (not inside `if`, `for`,
-  `while`, `try`, `with` or `match`), so it dominates every later read, and the read is
-  textually after it; the name has no other binding (section 6.1).
+- the assignment is a statement of the function body that is not inside an `if`, `for` or
+  `while` block, an `except` or `else` block, or a `match` case (a `with` or `try` body
+  counts as direct), and the name has no other binding (section 6.1). **As delivered**, no
+  position rule is applied to the reads: with a single binding, any read that does not
+  fail is a read of the object `C(...)` made, so dominance and textual order cannot make
+  the type wrong; they could only matter for reads that raise.
+- the callee binds with confidence `definite` (a name that is only `probable`, for example
+  one assigned inside an `if`, is not a source of a type), and **as delivered** every
+  external base of the class must be one of a short safe list (`object`, `Exception`,
+  `BaseException`, `RuntimeError`, `ValueError`, `TypeError`, `OSError`, `KeyError`,
+  `LookupError`, `abc.ABC`); `Generic[...]`, `Enum`, `dict` and unknown bases are not
+  certain.
 
 A module-level `x = C()` is **not** in this slice: the object is visible to other modules,
 which can rebind it (`mod.x = ...`) and import it as a value. A later decision may add it
@@ -632,4 +641,5 @@ the result. Stages after R14-B (C, D2, E, F) do not start before the R14-B gate 
 |---|---|
 | B0 | This document |
 | B4 | Implemented, evidence on sarand and click (50 of 50 sampled relations correct in each): `docs/R14B_SLICE_B4_REPORT.md` |
-| B1 to B3, B5 to B7 | Not started |
+| B5 | Implemented, evidence on sarand (50 of 50 sampled `constructor-type` relations correct), click pending: `docs/R14B_SLICE_B5_REPORT.md` |
+| B1 to B3, B6, B7 | Not started |

@@ -16,7 +16,8 @@ Two schema versions exist and must not be confused:
   only, 2 added symbols, relations and entry points, 3 added the symbol `fingerprint`
   and `meta.fingerprint_basis`, 4 makes `declared_in` name the manifest section and
   adds the `declared-distribution` resolution method, 5 adds `meta.type_inference` and
-  the `annotation-type` resolution method; no symbol record changed in 5);
+  the `annotation-type` and `constructor-type` resolution methods; no symbol record
+  changed in 5);
 - the outer **report** schema (`schema_version`, `"1.10"`) is versioned by
   `renderers/json_renderer.py` and `docs/JSON_SCHEMA.md`.
 
@@ -44,6 +45,10 @@ LANGUAGE_PYTHON = "python"
 # (schema 5, docs/R14B_PLAN.md section 6.2).
 # روش حل رابطه‌ای که کلاس گیرنده‌اش از annotation آمده است (schema 5).
 METHOD_ANNOTATION_TYPE = "annotation-type"
+# The same for a receiver bound once to `C(...)` in a function body (docs/R14B_PLAN.md
+# section 6.3). روش حل برای گیرنده‌ای که یک بار با `C(...)` بسته شده است.
+METHOD_CONSTRUCTOR_TYPE = "constructor-type"
+INFERRED_METHODS: tuple[str, ...] = (METHOD_ANNOTATION_TYPE, METHOD_CONSTRUCTOR_TYPE)
 PARSER_PYTHON_AST = "python-ast"
 
 # --- how completely a file was read -----------------------------------------------

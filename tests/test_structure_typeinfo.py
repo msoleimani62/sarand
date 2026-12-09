@@ -23,7 +23,11 @@ from sarand.structure.model import (
     REL_CALLS,
     StructureData,
 )
-from sarand.structure.resolve import TYPE_INFERENCE_ANNOTATION, TYPE_INFERENCE_OFF
+from sarand.structure.resolve import (
+    TYPE_INFERENCE_ANNOTATION,
+    TYPE_INFERENCE_CONSTRUCTOR,
+    TYPE_INFERENCE_OFF,
+)
 from sarand.structure.serialize import structure_payload
 from sarand.structure.snapshot import make_snapshot, read_reference
 
@@ -86,9 +90,13 @@ def test_the_level_off_resolves_nothing_by_annotation(tmp_path: Path) -> None:
     )
     assert _typed(off) == []
     assert off.meta["type_inference"] == TYPE_INFERENCE_OFF
-    on = build_structure(tmp_path, paths, stdlib=STDLIB)
+    on = build_structure(
+        tmp_path, paths, stdlib=STDLIB, type_inference=TYPE_INFERENCE_ANNOTATION
+    )
     assert on.meta["type_inference"] == TYPE_INFERENCE_ANNOTATION
     assert _typed(on) == [("app:f", "svc:Svc.run")]
+    default = build_structure(tmp_path, paths, stdlib=STDLIB)
+    assert default.meta["type_inference"] == TYPE_INFERENCE_CONSTRUCTOR
 
 
 def test_optional_union_and_pipe_forms_give_the_class(tmp_path: Path) -> None:
@@ -370,7 +378,7 @@ def test_relations_of_inference_are_not_a_change_against_a_reference_without_it(
     result = compare_structures(old, new)
     assert result.verdict == VERDICT_COMPARABLE
     assert result.payload["changes"]["relations"] == []
-    assert any("annotation-type" in reason for reason in result.payload["reasons"])
+    assert any("type inference" in reason for reason in result.payload["reasons"])
 
 
 def test_the_same_level_on_both_sides_compares_the_inferred_relations(

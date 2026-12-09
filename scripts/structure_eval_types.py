@@ -1,11 +1,13 @@
 """Review sample of the relations made by type inference (R14-B slice A).
 
-Builds the structure of a project twice, with type inference off and with annotations,
-and reports: that the second result only adds relations (the superset property), how
-many were added and of which kind, how the `local_binding` count moved, and the build
-time of each. Then it draws a seeded random sample of the added relations and, for
-every row, prints the line of the annotation it came from and the line of the use, so a
-reviewer can judge whether the target is the member of the class the annotation names.
+Builds the structure of a project twice, with type inference off and with the full
+level (annotations and constructor calls), and reports: that the second result only adds
+relations (the superset property), how many were added, of which kind and by which
+method, how the `local_binding` count moved, and the build time of each. Then it draws
+a seeded random sample of the added relations (all of them, or one method with
+`--method`) and, for every row, prints the line the type came from (the annotation or
+the constructor call) and the line of the use, so a reviewer can judge whether the
+target is the member of the class that line names.
 
 The sample is a function of the tree and the seed only (the added relations are sorted
 by location, then drawn with `random.Random(seed)`). One reviewer and a small sample
@@ -13,7 +15,7 @@ give an estimate, not a rate.
 
 Usage:
     python scripts/structure_eval_types.py PROJECT --out FILE.tsv [--seed 14]
-        [--sample 50]
+        [--sample 50] [--method annotation-type|constructor-type]
 
 The TSV has a `verdict` and a `note` column first (empty, for the reviewer) and the
 evidence last, so no line ends in a tab.
@@ -35,8 +37,8 @@ from pathlib import Path
 from typing import Any
 
 from sarand.structure import build_structure
-from sarand.structure.model import METHOD_ANNOTATION_TYPE, Relation, StructureData
-from sarand.structure.resolve import TYPE_INFERENCE_ANNOTATION, TYPE_INFERENCE_OFF
+from sarand.structure.model import INFERRED_METHODS, Relation, StructureData
+from sarand.structure.resolve import TYPE_INFERENCE_CONSTRUCTOR, TYPE_INFERENCE_OFF
 
 SKIPPED_DIRS = frozenset(
     {".git", "__pycache__", "node_modules", "target", ".venv", "venv", ".tox", "build"}
@@ -50,10 +52,12 @@ HEADER = (
     "kind",
     "source",
     "target",
-    "annotation",
+    "type_source",
     "evidence",
 )
-_NOTE = re.compile(r"type of `([^`]+)` from the annotation at (.+):(\d+)$")
+_NOTE = re.compile(
+    r"type of `([^`]+)` from the (?:annotation|constructor call) at (.+):(\d+)$"
+)
 
 
 def collect(root: Path) -> list[Path]:
@@ -104,11 +108,13 @@ def _clean(text: str) -> str:
     return " ".join(text.replace("\t", " ").split())
 
 
-def evaluate(root: Path, seed: int, sample: int, out: Path) -> dict[str, Any]:
+def evaluate(
+    root: Path, seed: int, sample: int, out: Path, method: str = ""
+) -> dict[str, Any]:
     """Compare the two levels, write the TSV, return the summary."""
     files = collect(root)
     off, off_untracked, off_seconds = _run(root, files, TYPE_INFERENCE_OFF)
-    on, on_untracked, on_seconds = _run(root, files, TYPE_INFERENCE_ANNOTATION)
+    on, on_untracked, on_seconds = _run(root, files, TYPE_INFERENCE_CONSTRUCTOR)
     off_keys = {_key(r) for r in off.relations}
     on_keys = {_key(r) for r in on.relations}
     added = [r for r in on.relations if _key(r) not in off_keys]
@@ -116,9 +122,10 @@ def evaluate(root: Path, seed: int, sample: int, out: Path) -> dict[str, Any]:
         getattr(off, name) == getattr(on, name)
         for name in ("symbols", "edges", "cycles", "entry_points", "files")
     )
+    pool = [r for r in added if not method or r.resolution_method == method]
     drawn = random.Random(seed).sample(  # nosec B311
-        sorted(added, key=lambda r: (r.location.path, r.location.line, r.location.col)),
-        min(sample, len(added)),
+        sorted(pool, key=lambda r: (r.location.path, r.location.line, r.location.col)),
+        min(sample, len(pool)),
     )
     names = {s.id: f"{s.module}:{s.qualname}" for s in on.symbols}
     cache: dict[str, list[str]] = {}
@@ -153,8 +160,9 @@ def evaluate(root: Path, seed: int, sample: int, out: Path) -> dict[str, Any]:
         "added": len(added),
         "added_by_kind": dict(Counter(r.kind for r in added)),
         "superset": off_keys <= on_keys,
-        "added_all_annotation_type": all(
-            r.resolution_method == METHOD_ANNOTATION_TYPE for r in added
+        "added_by_method": dict(Counter(r.resolution_method for r in added)),
+        "added_all_inferred": all(
+            r.resolution_method in INFERRED_METHODS for r in added
         ),
         "added_all_probable": all(r.confidence == "probable" for r in added),
         "other_records_equal": others_equal,
@@ -163,6 +171,8 @@ def evaluate(root: Path, seed: int, sample: int, out: Path) -> dict[str, Any]:
         "seconds_off": round(off_seconds, 3),
         "seconds_on": round(on_seconds, 3),
         "seed": seed,
+        "method": method or "all",
+        "pool": len(pool),
         "sample_rows": len(drawn),
     }
 
@@ -173,12 +183,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=14)
     parser.add_argument("--sample", type=int, default=50)
+    parser.add_argument("--method", choices=INFERRED_METHODS, default="")
     args = parser.parse_args(argv)
     root = args.project.resolve()
     if not root.is_dir():
         print(f"not a directory: {root}", file=sys.stderr)
         return 2
-    summary = evaluate(root, args.seed, args.sample, args.out)
+    summary = evaluate(root, args.seed, args.sample, args.out, args.method)
     print(json.dumps(summary, indent=2, sort_keys=True))
     return 0
 
