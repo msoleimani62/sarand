@@ -2,7 +2,7 @@
 
 `sarand --format json` یک شیء JSON می‌نویسد. این صفحه همه‌ی کلیدهای سطح بالا، فیلدهای شیءهای تو در تو و آنچه یک اسکریپت می‌تواند به آن تکیه کند را فهرست می‌کند. نسخه‌ی فعلی پایین است؛ یک تست این صفحه و کد را هم‌گام نگه می‌دارد، پس کلیدی که در کد هست ولی اینجا نیست build را می‌شکند.
 
-نسخه‌ی فعلی: **1.13**
+نسخه‌ی فعلی: **1.14**
 
 ## سیاست سازگاری
 
@@ -37,6 +37,7 @@
 | `known_issue_ids` | آرایه‌ی رشته‌ها | فقط وقتی `known_issues` از شکست‌های طبقه‌بندی‌شده ساخته شده | شناسه‌ی پایدار هر known issue به همان ترتیب (R13-F). به `docs/FINDINGS.fa.md` نگاه کنید. |
 | `structure` | شیء | فقط با `--structure` | ساختار مخزن (R14-A): فایل‌ها با منشأ تجزیه، ماژول‌ها، importها با کلاس هدف، اعتماد و شاهد، بسته‌های بیرونی و چرخه‌های import. در `docs/STRUCTURE.fa.md` توضیح داده شده است. |
 | `structure_comparison` | شیء | فقط با `--structure-baseline` | آنچه در ساختار نسبت به snapshot مرجع تغییر کرده (R14-D1): `verdict`، `reasons`، اینکه هر طرف چه بود، `uncertain_paths`، شمارش هر بخش و تغییرهای فهرست‌شده. در `docs/STRUCTURE_BASELINE.fa.md` توضیح داده شده است. |
+| `structure_architecture` | شیء | فقط با `--architecture` | معیارها و یافته‌های معماری روی ساختار (R14-B): `schema` (`1`)، `basis`، `limits`، `modules` و `packages` (معیارهای هر کدام)، `distributions` (جمعیت، چارک‌ها و خط پرت هر معیار)، `concentration`، `layers`، `findings` (هرکدام با `rule`، `title`، `description`، `entities`، `evidence`، `omitted_evidence`، `confidence`، `severity`، `severity_rationale`، `limits`) و `summary`. به `docs/ARCHITECTURE.fa.md` نگاه کنید. |
 | `baseline` | شیء | فقط با `--baseline` | یافته‌ها در مقایسه با گزارش قبلی (R14-D1): schema مرجع و دسته‌هایی که ثبت نکرده، `summary` (new، fixed، unchanged، changed، not_checked برای هر دسته) و `findings` فهرست‌شده (هرچه unchanged نیست، با علت یا جهت) و `gate` (آنچه `--baseline-gate` تصمیم گرفت). در `docs/FINDINGS_BASELINE.fa.md` توضیح داده شده است. |
 | `ai_summary` | رشته | همیشه | خلاصه‌ی ساده‌زبان برای خواننده‌ی هوش مصنوعی. |
 | `suggested_reading_order` | آرایه‌ی رشته‌ها | همیشه | همه‌ی فایل‌های شامل‌شده، مهم‌ترین اول. Quick Context ده‌تای اول را نشان می‌دهد. |
@@ -81,6 +82,7 @@
 
 ## تاریخچه‌ی نسخه
 
+- **1.14** (R14-B، قطعه‌ی B1): شیء `structure_architecture` اضافه شد که فقط با `--architecture` حاضر است (و `--structure` را هم روشن می‌کند). افزایشی است: چیز دیگری تغییر نکرد. به `docs/ARCHITECTURE.fa.md` نگاه کنید.
 - **1.13** (R14-B، قطعه‌ی B4): `schema` ساختار حالا `5` است: `structure.meta.type_inference` سطح استنتاج نوع محلی را ثبت می‌کند (`annotation+constructor`، `annotation` یا `off`) و یک رابطه می‌تواند روش حل `annotation-type` یا `constructor-type` داشته باشد (اعتماد `probable`، با یادداشتی که annotation یا فراخوانی سازنده را نام می‌برد): متدی که روی پارامتر یا نام محلی دارای annotation فراخوانی می‌شود یا صفتی که از آن خوانده می‌شود و annotation یک کلاس مخزن را نام می‌برد، یا روی نامی که در تابع یک بار با `C(...)` بسته شده و `C` قطعاً همان کلاس است. فقط رابطه‌ها اضافه می‌شوند؛ هیچ نماد، یال یا رکورد دیگری تغییر نکرد و مقایسه‌ی ساختاری schema ۴ و ۵ را می‌خواند. گزارش پیش‌فرض جز شماره‌ی نسخه تغییر نمی‌کند. به `docs/STRUCTURE.fa.md` نگاه کنید.
 - **1.12** (R14-D1، قطعه‌ی F1): شیء `baseline` اضافه شد که فقط با `--baseline` حاضر است: `schema` (نسخه‌ی صحیح مقایسه، `1`)، `reference` (`schema_version` گزارشی که با آن مقایسه شد و `classes_not_recorded`)، `current` (`schema_version`)، `summary` (شمارش `new`، `fixed`، `unchanged`، `changed`، `not_checked` برای `failures`، `advisories` و `secrets`) و `findings` (در هر دسته، هر یافته‌ی غیر unchanged: `id`، `state`، برچسب‌ها، `reason` یا `direction`، و شاهد `old` و `new`). گزارشی که بدون این گزینه ساخته شود جز `schema_version` تغییری ندارد. قطعه‌ی F2 داخل همان شیء `baseline` و بدون نسخه‌ی جدید کلید `gate` را افزود: `policy` (`never`، `new`، `new-critical` یا `critical`)، `verdict` (`not_gated`، `pass` یا `fail`)، `failed_on` (فهرست `class`، `id`، `state` برابر `new` یا `existing`، `rule`، `label`) و `uncertain` (فهرست `class`، `id`، `reason`، `label`: آنچه نشد تصمیم گرفت و هرگز شکست نیست). قطعه‌ی F3 در همان شیء و باز هم بدون نسخه‌ی جدید به `gate` افزود: `family` روی هر آیتم `failed_on` (آنچه waiver از نوع `rule` نام می‌برد)، `waived` (آیتم‌های ردکننده‌ای که waiver می‌پوشاند، هرکدام با `waiver` خود: `number`، `scope`، `target`، `reason`، `owner`، `created`، `expires`، `reference`، `covers`) و `waivers` (`as_of` و فهرست‌های `expired` و `exceeded` با `matches`، و `unused`).
 - **1.11** (R14-D1، قطعه‌ی S2): شیء `structure_comparison` اضافه شد که فقط با `--structure-baseline` حاضر است: `schema` (نسخه‌ی صحیح مقایسه، `1`)، `verdict` (یکی از `comparable`، `ids_only`، `partial`، `incompatible` یا `invalid`)، `reasons`، `fingerprints_comparable`، `old` و `new` (هر طرف چه بود)، `uncertain_paths`، `summary` (شمارش هر بخش) و `changes` (تغییرهای فهرست‌شده‌ی هر بخش؛ موارد بدون تغییر فقط شمرده می‌شوند). گزارشی که بدون این گزینه ساخته شود جز `schema_version` تغییری ندارد.

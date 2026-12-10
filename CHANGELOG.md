@@ -8,6 +8,16 @@ version may include behaviour changes.
 
 ### Added
 
+- **Architecture metrics and findings (R14-B slice B1).** `--architecture` (implies
+  `--structure`) adds the object `structure_architecture` (report schema `1.14`): metrics
+  for every module and package (fan-in and fan-out, instability, size, groups of related
+  symbols) and findings `ARCH-CYCLE`, `ARCH-PACKAGE-CYCLE`, `ARCH-LAYER`, `ARCH-HUB`,
+  `ARCH-SIZE` and `ARCH-COHESION`, each with its evidence, confidence, severity rationale
+  and limits. There is no universal threshold: an outlier is judged against the
+  distribution of the same repository (the far-out Tukey fence), only for a population
+  of 30 or more with some spread; layers exist only when declared in the `[architecture]`
+  table of `.sarand.toml`. Severity is at most `medium`; nothing changes a score or an
+  exit code. See `docs/ARCHITECTURE.md`.
 - **Structure: local types from constructor calls (R14-B slice B).** A name bound exactly
   once in a function by `x = C(...)`, as a statement outside `if`, `for`, `while`, `except`,
   `else` and `match` blocks, where `C` is a repository class that is certainly `C` when

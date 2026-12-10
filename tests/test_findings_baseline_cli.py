@@ -91,7 +91,7 @@ def test_the_findings_reach_the_json_report_and_the_key_rule_holds(
     )
     assert same.returncode == 0, same.stderr
     payload = _json(tmp_path, "same.json")
-    assert payload["schema_version"] == "1.13"
+    assert payload["schema_version"] == "1.14"
     assert payload["baseline"]["summary"]["secrets"]["unchanged"] == 2
     assert payload["baseline"]["findings"]["secrets"] == []
 

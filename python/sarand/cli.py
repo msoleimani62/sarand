@@ -349,6 +349,17 @@ Trust model:
         ),
     )
     parser.add_argument(
+        "--architecture",
+        action="store_true",
+        help=(
+            "Implies --structure. Add architecture metrics (fan-in and fan-out, "
+            "package coupling, size) and findings (import cycles, package cycles, "
+            "outliers of this repository, and dependencies against the layers declared "
+            "in the [architecture] table of .sarand.toml). A measurement, not a "
+            "verdict: it changes no score and no exit code. Off by default"
+        ),
+    )
+    parser.add_argument(
         "--structure-baseline",
         metavar="PATH",
         default=None,
@@ -1062,6 +1073,22 @@ async def run(config: SarandConfig) -> int:
         from sarand.structure import build_structure
 
         structure = build_structure(root, included, skipped)
+    structure_architecture: dict[str, Any] | None = None
+    if structure is not None and config.architecture:
+        status("Analysing the architecture...")
+        # Imported only here, as the structure package above.
+        # فقط اینجا import می‌شود، مثل بسته‌ی structure.
+        from sarand.core.architecture_config import (
+            ArchitectureConfigError,
+            load_layers,
+        )
+        from sarand.structure.architecture import analyze_architecture
+
+        try:
+            structure_architecture = analyze_architecture(structure, load_layers(root))
+        except ArchitectureConfigError as exc:
+            warning(f"{exc} -- analysing without layers.")
+            structure_architecture = analyze_architecture(structure)
     structure_payload_plain: dict[str, Any] | None = None
     structure_comparison: dict[str, Any] | None = None
     if structure is not None and (
@@ -1110,6 +1137,7 @@ async def run(config: SarandConfig) -> int:
         skipped_files=skipped,
         structure=structure,
         structure_comparison=structure_comparison,
+        structure_architecture=structure_architecture,
         excluded_secret_files=excluded_secrets,
         secret_findings=secret_findings,
         known_issues=known,

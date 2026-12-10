@@ -137,6 +137,9 @@ class SarandConfig:
     # R14-A: build the repository structure (imports, cycles); off by default.
     # R14-A: ساخت ساختار مخزن؛ به‌طور پیش‌فرض خاموش.
     structure: bool = False
+    # R14-B: architecture metrics and findings over the structure; implies `structure`.
+    # R14-B: معیارها و یافته‌های معماری روی ساختار؛ `structure` را هم روشن می‌کند.
+    architecture: bool = False
     # R14-D1 (S2): compare the structure with a reference snapshot / write a snapshot.
     # Both need `structure`; replacing an existing snapshot needs the explicit flag.
     # R14-D1 (S2): مقایسه‌ی ساختار با snapshot مرجع / نوشتن snapshot. هر دو به `structure`
@@ -220,7 +223,11 @@ class SarandConfig:
             use_cache=bool(getattr(args, "cache", False)),
             relevant_source_tokens=getattr(args, "relevant_source", None),
             focus=str(getattr(args, "focus", None) or ""),
-            structure=bool(getattr(args, "structure", False)),
+            structure=bool(
+                getattr(args, "structure", False)
+                or getattr(args, "architecture", False)
+            ),
+            architecture=bool(getattr(args, "architecture", False)),
             structure_baseline=_optional_path(
                 getattr(args, "structure_baseline", None)
             ),

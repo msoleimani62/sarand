@@ -619,6 +619,9 @@ class ReportData:
     # R14-D1 (S2): مقایسه‌ی ساختار با snapshot مرجع (payload استاندارد compare.py)؛
     # بدون `--structure-baseline` برابر None است.
     structure_comparison: dict[str, Any] | None = None
+    # R14-B: architecture metrics and findings, only with `--architecture`.
+    # R14-B: معیارها و یافته‌های معماری، فقط با `--architecture`.
+    structure_architecture: dict[str, Any] | None = None
     # R14-D1 (F1): the findings compared with a reference report (`--baseline`), as
     # the payload of `core/baseline.py`; None without the option.
     # R14-D1 (F1): یافته‌ها در مقایسه با گزارش مرجع (`--baseline`)؛ بدون گزینه None.

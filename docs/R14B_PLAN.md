@@ -183,6 +183,28 @@ layers = [
 - Without the table, no layer finding exists. The package-level dependency summary
   (section 3.3) is still produced.
 
+### 3.6 As delivered in B1 (changes against sections 3.1 to 3.5)
+
+Delivered and described in `docs/ARCHITECTURE.md`; where it differs from the text above,
+this list wins.
+
+- The result is the top-level report object `structure_architecture` (report schema
+  `1.14`), not a key inside `structure`: the structure payload is also the content of a
+  snapshot, and an architecture result must not enter it.
+- The outlier line is Tukey's **far-out** fence `Q3 + 3 * IQR` (the milder
+  `Q3 + 1.5 * IQR` marked a seventh of all sarand modules for fan-in and is reported only
+  as `mild_fence`). A population without spread (`Q1 == Q3`) gets no verdict
+  (`no_spread`): the fence would collapse to the noise floor.
+- `ARCH-INSTABILITY` and `ARCH-CONCENTRATION` are **metrics**, not findings
+  (`depends_on_less_stable` per package and `concentration` for the repository): any
+  threshold on them would be a universal number.
+- Test files (by pytest naming or by a `tests` directory) are not judged for fan-out, size
+  and cohesion; a test helper can still be a hub for fan-in.
+- A package is the dotted parent of a module; groups for the package cycle are not
+  configurable yet, and layers are not used to group packages.
+- Cohesion nodes are the top-level classes and functions (and a variable that a symbol
+  uses); a method counts for its class; uses by module-level code are not counted.
+
 ## 4. Change impact (master plan 5.2)
 
 Opt-in as `--impact TARGET` (repeatable; implies `--structure`) and `--impact-since REF`.
@@ -642,4 +664,5 @@ the result. Stages after R14-B (C, D2, E, F) do not start before the R14-B gate 
 | B0 | This document |
 | B4 | Implemented, evidence on sarand and click (50 of 50 sampled relations correct in each): `docs/R14B_SLICE_B4_REPORT.md` |
 | B5 | Implemented, evidence on sarand and click (50 of 50 sampled `constructor-type` relations correct in each): `docs/R14B_SLICE_B5_REPORT.md` |
-| B1 to B3, B6, B7 | Not started |
+| B1 | Implemented, evidence on sarand (all 37 sampled findings correct as evidence, 32 useful and 5 marginal; independent recount of 332 modules agrees): `docs/R14B_SLICE_B1_REPORT.md` |
+| B2, B3, B6, B7 | Not started |

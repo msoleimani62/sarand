@@ -91,6 +91,15 @@ def _cyclic(component: list[str], graph: dict[str, list[str]]) -> bool:
     return len(component) > 1 or component[0] in graph.get(component[0], [])
 
 
+def strongly_connected(graph: dict[str, list[str]]) -> list[list[str]]:
+    """The components of `graph` (node to sorted targets) that contain a cycle: two or
+    more nodes, or one node that depends on itself. Each component is sorted.
+
+    مؤلفه‌های دارای چرخه‌ی گراف؛ هر مؤلفه مرتب است.
+    """
+    return [c for c in _components(graph) if _cyclic(c, graph)]
+
+
 def find_cycles(edges: Sequence[Edge]) -> tuple[Cycle, ...]:
     """Every cycle of the internal import graph, sorted, with its edges."""
     graph = _graph(edges, eager_only=False)
