@@ -140,6 +140,10 @@ class SarandConfig:
     # R14-B: architecture metrics and findings over the structure; implies `structure`.
     # R14-B: معیارها و یافته‌های معماری روی ساختار؛ `structure` را هم روشن می‌کند.
     architecture: bool = False
+    # R14-B: change-impact targets and git reference; both imply `structure`.
+    # R14-B: هدف‌های تحلیل اثر و مرجع git؛ هر دو `structure` را روشن می‌کنند.
+    impact: tuple[str, ...] = ()
+    impact_since: str | None = None
     # R14-D1 (S2): compare the structure with a reference snapshot / write a snapshot.
     # Both need `structure`; replacing an existing snapshot needs the explicit flag.
     # R14-D1 (S2): مقایسه‌ی ساختار با snapshot مرجع / نوشتن snapshot. هر دو به `structure`
@@ -226,8 +230,12 @@ class SarandConfig:
             structure=bool(
                 getattr(args, "structure", False)
                 or getattr(args, "architecture", False)
+                or getattr(args, "impact", None)
+                or getattr(args, "impact_since", None) is not None
             ),
             architecture=bool(getattr(args, "architecture", False)),
+            impact=tuple(getattr(args, "impact", None) or ()),
+            impact_since=getattr(args, "impact_since", None),
             structure_baseline=_optional_path(
                 getattr(args, "structure_baseline", None)
             ),

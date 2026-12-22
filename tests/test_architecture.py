@@ -658,7 +658,7 @@ def test_the_option_adds_the_object_and_implies_the_structure(tmp_path: Path) ->
     done = _run(tmp_path, project, "--architecture", "-o", "r.json")
     assert done.returncode == 0, done.stderr
     payload = json.loads((tmp_path / "out" / "r.json").read_text(encoding="utf-8"))
-    assert payload["schema_version"] == "1.14"
+    assert payload["schema_version"] == "1.15"
     assert "structure" in payload
     architecture = payload["structure_architecture"]
     assert architecture["layers"]["configured"] is True

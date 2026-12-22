@@ -291,6 +291,17 @@ Markdown/HTML views (the totals always shown, the cut stated); the JSON is compl
 Entry points reached (master plan 5.2) are a separate list: the entry
 points whose module is affected, with the entry-point type and confidence.
 
+### 4.6 As delivered in B2 (changes against sections 4.1 to 4.5)
+
+- The seeding from `--structure-baseline` (section 4.2, third point) is **not** delivered;
+  it is slice B2b.
+- The structure does not record whether a module has a static `__all__`, so **every** star
+  import of a target module is listed in `unknown_links`.
+- An unresolved relation is a candidate when the last part of its name equals the name of
+  a seed symbol; dunder names are skipped.
+- A wrong or ambiguous target does not discard the run: the report is written, the target
+  is marked `error` and the exit code is 1.
+
 ## 5. Test mapping (master plan 5.3)
 
 Included in the impact result (a `tests` block); `--architecture` also gets the global
@@ -665,4 +676,5 @@ the result. Stages after R14-B (C, D2, E, F) do not start before the R14-B gate 
 | B4 | Implemented, evidence on sarand and click (50 of 50 sampled relations correct in each): `docs/R14B_SLICE_B4_REPORT.md` |
 | B5 | Implemented, evidence on sarand and click (50 of 50 sampled `constructor-type` relations correct in each): `docs/R14B_SLICE_B5_REPORT.md` |
 | B1 | Implemented, evidence on sarand (all 37 sampled findings correct as evidence, 32 useful and 5 marginal; independent recount of 332 modules agrees): `docs/R14B_SLICE_B1_REPORT.md` |
-| B2, B3, B6, B7 | Not started |
+| B2 | Implemented: `--impact`, `--impact-since` (section 4.6); evaluation on real changes is pending |
+| B2b, B3, B6, B7 | Not started |

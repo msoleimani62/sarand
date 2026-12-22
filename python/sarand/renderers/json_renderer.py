@@ -28,7 +28,7 @@ from sarand.progress import status
 # retyping or changing the meaning of one bumps MAJOR. A test keeps the document
 # and this constant in step.
 # نسخه‌ی شمای JSON؛ مستقل از نسخه‌ی برنامه. جزئیات در docs/JSON_SCHEMA.md.
-JSON_SCHEMA_VERSION = "1.14"
+JSON_SCHEMA_VERSION = "1.15"
 
 
 def _result_payload(result: CommandResult) -> dict[str, Any]:
@@ -173,6 +173,10 @@ def render(
     # `--architecture`، اضافه‌شده در شمای ۱٫۱۴.
     if data.structure_architecture is not None:
         payload["structure_architecture"] = data.structure_architecture
+    # `--impact` / `--impact-since` (docs/R14B_PLAN.md section 4), added in schema 1.15.
+    # `--impact` و `--impact-since`، اضافه‌شده در شمای ۱٫۱۵.
+    if data.structure_impact is not None:
+        payload["structure_impact"] = data.structure_impact
     # R14-D1 (schema 1.12): the findings against a reference report, only with
     # `--baseline` (docs/FINDINGS_BASELINE.md).
     # R14-D1 (شمای ۱٫۱۲): یافته‌ها در مقایسه با گزارش مرجع؛ فقط با `--baseline`.

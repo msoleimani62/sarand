@@ -360,6 +360,27 @@ Trust model:
         ),
     )
     parser.add_argument(
+        "--impact",
+        metavar="TARGET",
+        action="append",
+        default=None,
+        help=(
+            "Implies --structure. List what depends on TARGET (a file, a module or "
+            "module:qualname): direct, transitive and probable dependents, each with "
+            "a witness path, and the limits of the analysis. Repeatable. Off by "
+            "default"
+        ),
+    )
+    parser.add_argument(
+        "--impact-since",
+        metavar="REF",
+        default=None,
+        help=(
+            "Implies --structure. Like --impact, for every file that differs from the "
+            "git reference REF (untracked files are not included). Off by default"
+        ),
+    )
+    parser.add_argument(
         "--structure-baseline",
         metavar="PATH",
         default=None,
@@ -692,6 +713,18 @@ async def run(config: SarandConfig) -> int:
             )
         except SnapshotTargetError as exc:
             error(f"Cannot write the structure snapshot: {exc}")
+            return 1
+
+    # R14-B: an unreadable change set fails now, not after the tests have run.
+    # R14-B: خواندن‌نشدن تغییرات همین الان خطا می‌دهد، نه بعد از اجرای تست‌ها.
+    impact_changes: list[str] | None = None
+    if config.impact_since is not None:
+        from sarand.core.git_changes import GitChangesError, changed_files
+
+        try:
+            impact_changes = changed_files(root, config.impact_since)
+        except GitChangesError as exc:
+            error(f"Cannot read the changes since {config.impact_since}: {exc}")
             return 1
 
     # R14-D1 (F1): the findings baseline is read now too, so an unusable report costs
@@ -1089,6 +1122,18 @@ async def run(config: SarandConfig) -> int:
         except ArchitectureConfigError as exc:
             warning(f"{exc} -- analysing without layers.")
             structure_architecture = analyze_architecture(structure)
+    structure_impact: dict[str, Any] | None = None
+    if structure is not None and (config.impact or config.impact_since is not None):
+        status("Analysing the change impact...")
+        from sarand.structure.impact import analyze_impact
+
+        structure_impact = analyze_impact(
+            structure,
+            config.impact,
+            changed_paths=impact_changes,
+            since=config.impact_since,
+            root=root,
+        )
     structure_payload_plain: dict[str, Any] | None = None
     structure_comparison: dict[str, Any] | None = None
     if structure is not None and (
@@ -1138,6 +1183,7 @@ async def run(config: SarandConfig) -> int:
         structure=structure,
         structure_comparison=structure_comparison,
         structure_architecture=structure_architecture,
+        structure_impact=structure_impact,
         excluded_secret_files=excluded_secrets,
         secret_findings=secret_findings,
         known_issues=known,
@@ -1293,6 +1339,7 @@ async def run(config: SarandConfig) -> int:
             f"{coverage_oneline(data.health)}"
         )
         print(f"Health  : {health_text}")
+    impact_failed = _print_impact(structure_impact)
     gate_failed = _print_gate(gate_result)
     print("=" * 60)
     # The gate is the signal a pipeline acts on, so it wins over a report or snapshot
@@ -1301,10 +1348,34 @@ async def run(config: SarandConfig) -> int:
     # مقدم است (آن خطا بالاتر چاپ شده).
     if gate_failed:
         return EXIT_GATE_FAILED
-    return 1 if pdf_failed or snapshot_failed else 0
+    return 1 if pdf_failed or snapshot_failed or impact_failed else 0
 
 
 _GATE_LINES = 10
+
+
+def _print_impact(impact: dict[str, Any] | None) -> bool:
+    """The console summary of the change impact; `True` when a target was wrong.
+
+    خلاصه‌ی تحلیل اثر؛ اگر هدفی اشتباه یا مبهم باشد `True` برمی‌گرداند.
+    """
+    if impact is None:
+        return False
+    counts = impact["counts"]
+    print(
+        f"Impact  : {counts['direct']} direct, {counts['transitive']} transitive, "
+        f"{counts['probable']} probable, {len(impact['unknown_links'])} unresolved "
+        f"link(s)"
+    )
+    failed = False
+    for target in impact["targets"]:
+        if target["status"] == "matched":
+            continue
+        print(f"          ! {target['input']}: {target['reason']}")
+        for candidate in target["candidates"]:
+            print(f"              {candidate}")
+        failed = failed or target["status"] == "error"
+    return failed
 
 
 def _print_gate(gate: dict[str, Any] | None) -> bool:

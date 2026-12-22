@@ -8,6 +8,13 @@ version may include behaviour changes.
 
 ### Added
 
+- **Change impact (R14-B slice B2).** `--impact TARGET` and `--impact-since REF` (both
+  imply `--structure`) add the object `structure_impact` (report schema `1.15`): the
+  direct, transitive and probable dependents of a file, module or symbol, each with a
+  witness path, the unresolved links that could name a target, the entry points reached
+  and the limits of the analysis. A wrong or ambiguous target is reported and the exit
+  code is 1. See `docs/IMPACT.md`. Symbol seeds from a structural comparison are not
+  implemented yet.
 - **Architecture metrics and findings (R14-B slice B1).** `--architecture` (implies
   `--structure`) adds the object `structure_architecture` (report schema `1.14`): metrics
   for every module and package (fan-in and fan-out, instability, size, groups of related
