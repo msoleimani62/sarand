@@ -295,6 +295,17 @@ jobs:
         # ساخت artifact واقعی قابل توزیع قبل از تست کردن package نصب‌شده.
         run: maturin build --release --out dist
 
+      - name: Diagnose disk usage before sdist
+        run: |
+          echo "===== FILESYSTEM ====="
+          df -h .
+          echo "===== TARGET SIZE ====="
+          du -sh target 2>/dev/null || true
+          echo "===== TARGET BREAKDOWN ====="
+          du -h -d 2 target 2>/dev/null | sort -h | tail -20
+          echo "===== DIST SIZE ====="
+          du -sh dist 2>/dev/null || true
+
       - name: Check the package metadata (PyPI readiness)
         # `twine check --strict` renders the README the way PyPI does and
         # rejects malformed metadata. The sdist is built too: it is what a
