@@ -295,27 +295,24 @@ jobs:
         # ساخت artifact واقعی قابل توزیع قبل از تست کردن package نصب‌شده.
         run: maturin build --release --out dist
 
-      - name: Diagnose disk usage before sdist
-        run: |
-          echo "===== FILESYSTEM ====="
-          df -h .
-          echo "===== TARGET SIZE ====="
-          du -sh target 2>/dev/null || true
-          echo "===== TARGET BREAKDOWN ====="
-          du -h -d 2 target 2>/dev/null | sort -h | tail -20
-          echo "===== DIST SIZE ====="
-          du -sh dist 2>/dev/null || true
-
       - name: Check the package metadata (PyPI readiness)
         # `twine check --strict` renders the README the way PyPI does and
         # rejects malformed metadata. The sdist is built too: it is what a
         # source install uses, and a release uploads it next to the wheels.
         # twine بنا بر rendering PyPI، README و metadata را می‌سنجد؛ sdist هم
         # ساخته می‌شود چون نصب از سورس و انتشار از آن استفاده می‌کنند.
+        # The sdist MUST be written outside the source tree: maturin lists the
+        # crate files with cargo, which also lists untracked files that are not
+        # ignored, so an archive written inside the tree packs itself until the
+        # disk is full.
+        # sdist باید حتماً بیرون از درخت سورس ساخته شود: maturin فایل‌ها را با
+        # cargo فهرست می‌کند که فایل‌های untracked و ignore‌نشده را هم می‌آورد؛
+        # پس آرشیوِ داخل درخت، خودش را تا پرشدن دیسک بسته‌بندی می‌کند.
+        timeout-minutes: 10
         run: |
           python -m pip install twine
-          maturin sdist --out dist-sdist
-          twine check --strict dist/* dist-sdist/*
+          maturin sdist --out "$RUNNER_TEMP/dist-sdist"
+          twine check --strict dist/* "$RUNNER_TEMP"/dist-sdist/*
 
       - name: Install the built wheel
         run: python -m pip install dist/*.whl

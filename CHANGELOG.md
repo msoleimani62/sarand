@@ -65,6 +65,10 @@ version may include behaviour changes.
 
 ### Fixed
 
+- **CI filled the runner disk while building the sdist.** `maturin sdist` wrote into
+  `dist-sdist/` inside the source tree, a directory that was not ignored, so the archive
+  packed its own growing temporary file. CI now writes it to `$RUNNER_TEMP`, and
+  `dist-sdist/` is ignored for local builds.
 - **Structure: an attribute a class assigns itself is no longer `unknown` because of
   `__getattr__`.** `__getattr__` runs only when normal lookup fails, so `self.x` is an
   untracked `instance_attribute` when a method of the class or of a repository base class

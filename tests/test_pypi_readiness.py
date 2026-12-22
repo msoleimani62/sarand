@@ -53,3 +53,19 @@ def test_ci_checks_the_package_metadata_with_twine() -> None:
     ci = (_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "twine check --strict" in ci
     assert "maturin sdist" in ci
+
+
+def test_ci_writes_the_sdist_outside_the_source_tree() -> None:
+    # An sdist written inside the tree packs itself until the disk is full.
+    # sdist داخل درخت سورس، خودش را تا پرشدن دیسک بسته‌بندی می‌کند.
+    ci = (_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    targets = re.findall(r"^\s*maturin sdist --out (\S+)", ci, flags=re.MULTILINE)
+    assert targets, "ci.yml must build the sdist with an explicit --out"
+    assert all(t.startswith('"$RUNNER_TEMP/') for t in targets), targets
+
+
+def test_local_sdist_output_directories_are_ignored() -> None:
+    # cargo skips ignored paths, so a local build cannot pack its own output.
+    # cargo مسیرهای ignore‌شده را رد می‌کند، پس build محلی خروجی خودش را نمی‌بلعد.
+    ignored = (_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert {"dist/", "dist-sdist/"} <= set(ignored)
