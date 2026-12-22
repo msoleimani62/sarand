@@ -282,7 +282,7 @@ def test_every_module_and_package_has_metrics(tmp_path: Path) -> None:
     assert hub["fan_in"] == 3 and hub["fan_out"] == 0
     assert hub["fan_in_definite"] == 3 and hub["eager_fan_in"] == 3
     assert hub["package"] == "pkg" and hub["incomplete"] is False
-    assert hub["bytes"] == len("VALUE = 1\n")
+    assert hub["bytes"] == (tmp_path / "pkg" / "hub.py").stat().st_size
     (package,) = [p for p in result["packages"] if p["name"] == "pkg"]
     assert package["modules"] == 5
     assert package["instability"] is None  # no dependency across packages
