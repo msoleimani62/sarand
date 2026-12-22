@@ -600,8 +600,8 @@ def _render_structure_changes(data: ReportData) -> list[str]:
                 "|" + "---|" * len(STRUCTURE_CHANGE_COLUMNS),
             ]
         )
-        for part, status, what in rows:
-            lines.append(f"| {part} | {status} | {_cell(what)} |")
+        for part, part_status, what in rows:
+            lines.append(f"| {part} | {part_status} | {_cell(what)} |")
         if total > len(rows):
             lines.extend(
                 ["", f"{total - len(rows)} more not shown (see the JSON report)."]
