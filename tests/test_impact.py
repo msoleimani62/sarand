@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sarand.cli import main
+from sarand.cli import _print_impact, main
 from sarand.core.git_changes import GitChangesError, changed_files
 from sarand.structure import build_structure
 from sarand.structure.impact import analyze_impact
@@ -197,3 +197,81 @@ def test_the_cli_reports_the_impact_of_the_git_changes(
     impact = report["structure_impact"]
     assert [t["input"] for t in impact["targets"]] == ["pkg/core.py"]
     assert impact["counts"]["direct"] >= 1
+
+
+_LIBRARY = {
+    "lib.py": "def used():\n    return 1\n\n\ndef stable():\n    return 2\n",
+    "a.py": "from lib import used\n\n\ndef call_used():\n    return used()\n",
+    "b.py": "from lib import stable\n\n\ndef call_stable():\n    return stable()\n",
+}
+
+
+def _commit(project: Path) -> None:
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    for command in (["init", "-q"], ["add", "."], ["commit", "-qm", "one"]):
+        subprocess.run(["git", *identity, *command], cwd=project, check=True)
+
+
+def _scan(project: Path, out: Path, *extra: str) -> None:
+    arguments = ["--project", str(project), "--skip-tests", "--skip-audit"]
+    arguments += ["--format", "json", "-d", str(out), "-o", "r", *extra]
+    assert main(arguments) == 0
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_a_structure_baseline_narrows_the_seeds_to_the_changed_symbols(
+    tmp_path: Path,
+) -> None:
+    project, out = tmp_path / "project", tmp_path / "out"
+    _write(project, _LIBRARY)
+    _commit(project)
+    snapshot = tmp_path / "before.json"
+    _scan(project, out, "--structure", "--structure-snapshot", str(snapshot))
+    text = _LIBRARY["lib.py"].replace("return 1", "return 10")
+    (project / "lib.py").write_text(text, encoding="utf-8", newline="\n")
+
+    _scan(project, out, "--impact-since", "HEAD", "--structure-baseline", str(snapshot))
+
+    impact = json.loads((out / "r").read_text(encoding="utf-8"))["structure_impact"]
+    assert impact["seeding"]["mode"] == "symbols"
+    assert [s["name"] for s in impact["seeds"]] == ["lib:used"]
+    assert _classes(impact) == {"a:call_used": "direct"}
+
+
+def test_a_changed_file_without_a_changed_symbol_stays_file_wide(
+    tmp_path: Path,
+) -> None:
+    comparison = {"verdict": "comparable", "changes": {"symbols": []}}
+    result = _impact(tmp_path, changed_paths=["pkg/core.py"], comparison=comparison)
+    assert result["targets"][0]["match"] == "file"
+    assert _classes(result)["pkg.service:run"] == "direct"
+
+
+@pytest.mark.parametrize("verdict", ["ids_only", "incompatible", "invalid"])
+def test_a_comparison_that_cannot_see_content_is_not_used(
+    tmp_path: Path, verdict: str
+) -> None:
+    result = _impact(
+        tmp_path, changed_paths=["pkg/core.py"], comparison={"verdict": verdict}
+    )
+    assert result["seeding"] == {"mode": "files", "comparison_verdict": verdict}
+    assert result["targets"][0]["match"] == "file"
+
+
+def test_an_uncertain_path_stays_file_wide_and_says_so(tmp_path: Path) -> None:
+    comparison = {
+        "verdict": "partial",
+        "uncertain_paths": [{"path": "pkg/core.py", "reasons": ["x"]}],
+        "changes": {"symbols": []},
+    }
+    result = _impact(tmp_path, changed_paths=[], comparison=comparison)
+    assert "uncertain" in result["targets"][0]["reason"]
+    assert result["impacted"]
+
+
+def test_the_console_groups_many_skipped_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = _impact(tmp_path, changed_paths=[f"doc{n}.md" for n in range(9)])
+    assert _print_impact(result) is False
+    assert "9 not analysed" in capsys.readouterr().out

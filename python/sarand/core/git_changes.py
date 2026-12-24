@@ -41,7 +41,7 @@ def changed_files(root: Path, ref: str) -> list[str]:
         "--",
     ]
     try:
-        result = subprocess.run(  # nosec B603 B607
+        result = subprocess.run(  # nosec B603
             command,
             cwd=root,
             capture_output=True,
