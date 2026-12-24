@@ -20,6 +20,22 @@ not included, and a removed file is listed without its former referrers.
 
 The result is the object `structure_impact` of the **JSON** report, plus one console line.
 
+## Narrow the change set to symbols
+
+A whole changed file is a wide target. With a structure snapshot of the old state, only
+the symbols that changed are used:
+
+```sh
+sarand --structure --structure-snapshot /tmp/before.json
+# edit the code
+sarand --impact-since HEAD --structure-baseline /tmp/before.json --format json
+```
+
+`seeding` in the result says which mode was used. A file stays a file-wide target when the
+comparison is uncertain about it or reports no symbol in it, and every file does when the
+comparison cannot see content changes. A change of module-level code in a file that also
+has a changed symbol is **not** seen.
+
 ## Classes
 
 | Class | Meaning |
@@ -30,6 +46,18 @@ The result is the object `structure_impact` of the **JSON** report, plus one con
 
 `unknown_links` are unresolved imports, star imports and names that **could** point at a
 target. They are not counted as impact.
+
+## Tests with a path to the change
+
+`tests` lists the test files with a static path to the changed code: `strong` (every step
+is `definite`), `probable`, `unassociated` (the test has no internal link at all),
+`changed` and `name_hints` (a matching file name, never counted). A test file is one under
+pytest `testpaths`, named `test_*.py` or `*_test.py`, or under `tests/`. With pytest, a
+`conftest.py` links to the tests below it as `probable`.
+
+With `--architecture`, `test_paths` lists the modules with no static path from any test
+file. It is **not** coverage: a test may reach code through a subprocess, a plugin or a
+string that sarand cannot see.
 
 ## Limits
 

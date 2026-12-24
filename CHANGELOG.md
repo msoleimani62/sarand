@@ -13,8 +13,13 @@ version may include behaviour changes.
   direct, transitive and probable dependents of a file, module or symbol, each with a
   witness path, the unresolved links that could name a target, the entry points reached
   and the limits of the analysis. A wrong or ambiguous target is reported and the exit
-  code is 1. See `docs/IMPACT.md`. Symbol seeds from a structural comparison are not
-  implemented yet.
+  code is 1. See `docs/IMPACT.md`.
+- **Symbol-precise impact (R14-B slice B2b).** With `--structure-baseline`,
+  `--impact-since` seeds only the symbols that the structural comparison reports as
+  changed, and says in `seeding` when it had to stay file-wide.
+- **Static test mapping (R14-B slice B3).** The impact result lists the test files with a
+  static path to the change (`tests`), and `--architecture` lists the modules with no
+  such path from any test (`test_paths`). This is not coverage.
 - **Architecture metrics and findings (R14-B slice B1).** `--architecture` (implies
   `--structure`) adds the object `structure_architecture` (report schema `1.14`): metrics
   for every module and package (fan-in and fan-out, instability, size, groups of related

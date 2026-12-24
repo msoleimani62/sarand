@@ -43,6 +43,7 @@ from sarand.structure.model import (
     StructureData,
     Symbol,
 )
+from sarand.structure.testmap import modules_without_test_path
 
 ARCHITECTURE_SCHEMA = 1
 # The fence of an outlier is Tukey's "far out" line, Q3 + 3 * IQR; the milder line
@@ -728,6 +729,7 @@ def analyze_architecture(
     for finding in findings:
         by_rule[finding["rule"]] += 1
     return {
+        "test_paths": modules_without_test_path(data),
         "schema": ARCHITECTURE_SCHEMA,
         "basis": {
             "edges": "internal import edges with confidence definite or probable",

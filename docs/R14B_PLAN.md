@@ -293,8 +293,12 @@ points whose module is affected, with the entry-point type and confidence.
 
 ### 4.6 As delivered in B2 (changes against sections 4.1 to 4.5)
 
-- The seeding from `--structure-baseline` (section 4.2, third point) is **not** delivered;
-  it is slice B2b.
+- The seeding from `--structure-baseline` (section 4.2, third point) is slice B2b. It
+  applies together with `--impact-since`. Under `ids_only`, `incompatible` or `invalid`,
+  and for a changed file in which no symbol is reported, the seeding stays file-wide.
+- First evaluation on a real change (commit `d4c12e0`, file-wide seeding): 833 direct,
+  701 transitive and 130 probable entities, mostly from `models/results.py`. File-wide
+  seeds of a widely imported file are too coarse to guide a review; B2b is the answer.
 - The structure does not record whether a module has a static `__all__`, so **every** star
   import of a target module is listed in `unknown_links`.
 - An unresolved relation is a candidate when the last part of its name equals the name of
@@ -357,6 +361,15 @@ subprocess, a plugin entry point, a string or a fixture that sarand cannot see.
 
 Coverage data, `pytest --collect-only`, and mapping by test-runner output. They would be
 real evidence; reading them is a separate decision with its own trust rules.
+
+### 5.6 As delivered in B3 (changes against sections 5.1 to 5.4)
+
+- The module is `structure/testmap.py`, not `test_map.py`: the planned name is a test file
+  by the rule of section 5.1.
+- `no_test_path` and `probable_only` list modules only; the symbol-level list is not
+  delivered. They are in `structure_architecture.test_paths`.
+- A test file that holds a seed is listed under `tests.changed`, not in a class.
+- The conftest links take part in the whole impact, not only in the test mapping.
 
 ## 6. Local type inference (D2-c)
 
@@ -677,4 +690,6 @@ the result. Stages after R14-B (C, D2, E, F) do not start before the R14-B gate 
 | B5 | Implemented, evidence on sarand and click (50 of 50 sampled `constructor-type` relations correct in each): `docs/R14B_SLICE_B5_REPORT.md` |
 | B1 | Implemented, evidence on sarand (all 37 sampled findings correct as evidence, 32 useful and 5 marginal; independent recount of 332 modules agrees): `docs/R14B_SLICE_B1_REPORT.md` |
 | B2 | Implemented: `--impact`, `--impact-since` (section 4.6); evaluation on real changes is pending |
-| B2b, B3, B6, B7 | Not started |
+| B2b | Implemented: symbol seeds from `--structure-baseline` |
+| B3 | Implemented: `structure_impact.tests` and `structure_architecture.test_paths` (section 5.6) |
+| B6, B7 | Not started |

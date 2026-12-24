@@ -16,11 +16,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from sarand.structure.compare import (
+    ADDED,
+    AMBIGUOUS,
+    CONTENT_CHANGED,
+    CONTENT_UNKNOWN,
+    MOVED,
+    REMOVED,
+    VERDICT_IDS_ONLY,
+    VERDICT_INCOMPATIBLE,
+    VERDICT_INVALID,
+)
 from sarand.structure.model import (
     COMPLETENESS_FAILED,
     COMPLETENESS_PARTIAL,
     COMPLETENESS_SKIPPED_SIZE,
     CONF_DEFINITE,
+    CONF_PROBABLE,
     CONF_UNKNOWN,
     FLAG_STAR,
     LIM_DYNAMIC,
@@ -31,6 +43,7 @@ from sarand.structure.model import (
     StructureData,
     Symbol,
 )
+from sarand.structure.testmap import METHOD_CONFTEST, conftest_pairs, map_tests
 
 IMPACT_SCHEMA = 1
 CLASS_DIRECT = "direct"
@@ -40,6 +53,16 @@ STATUS_MATCHED = "matched"
 STATUS_NOT_ANALYSED = "not_analysed"
 STATUS_ERROR = "error"
 EDGE_IMPORT = "imports"
+SEEDING_FILES = "files"
+SEEDING_SYMBOLS = "symbols"
+# Statuses of a symbol that exists now and may behave differently than before.
+# وضعیت‌های نمادی که اکنون وجود دارد و ممکن است رفتارش عوض شده باشد.
+_SEED_STATUSES = frozenset({ADDED, AMBIGUOUS, CONTENT_CHANGED, CONTENT_UNKNOWN, MOVED})
+# Verdicts under which a comparison cannot say which symbols changed.
+# حکم‌هایی که در آن‌ها مقایسه نمی‌تواند بگوید کدام نماد تغییر کرده است.
+_FILE_WIDE_VERDICTS = frozenset(
+    {VERDICT_IDS_ONLY, VERDICT_INCOMPATIBLE, VERDICT_INVALID}
+)
 LIMIT_TEXT = (
     "A relationship that sarand did not detect is not a relationship that does not "
     "exist."
@@ -221,6 +244,64 @@ def _changed_path(index: _Index, path: str, root: Path | None) -> _Target:
     return target
 
 
+def _change_set(
+    index: _Index,
+    paths: Sequence[str],
+    comparison: Mapping[str, Any] | None,
+    root: Path | None,
+) -> tuple[list[_Target], dict[str, str]]:
+    """The targets of a change set and how they were seeded (section 4.2).
+
+    With a structural comparison the seeds are the reported symbols. A path stays
+    file-wide when it is uncertain or when no symbol in it is reported, because a
+    change of module-level code is not visible on any symbol.
+
+    با مقایسه‌ی ساختاری، seedها نمادهای تغییرکرده‌اند؛ مسیر نامطمئن یا بدون نماد
+    تغییرکرده در سطح فایل می‌ماند تا چیزی از قلم نیفتد.
+    """
+    verdict = str(comparison.get("verdict", "")) if comparison is not None else ""
+    seeding = {"mode": SEEDING_FILES, "comparison_verdict": verdict}
+    if comparison is None or verdict in _FILE_WIDE_VERDICTS:
+        return [_changed_path(index, p, root) for p in sorted(set(paths))], seeding
+
+    seeding["mode"] = SEEDING_SYMBOLS
+    uncertain = {str(item["path"]) for item in comparison.get("uncertain_paths", ())}
+    changed: dict[str, set[str]] = defaultdict(set)
+    removed: set[str] = set()
+    for entry in comparison.get("changes", {}).get("symbols", ()):
+        if entry["status"] in _SEED_STATUSES:
+            for symbol_id in entry["new"]:
+                symbol = index.symbols.get(symbol_id)
+                if symbol is not None:
+                    changed[symbol.path].add(symbol_id)
+        elif entry["status"] == REMOVED:
+            removed.add(f"{entry['path']}:{entry['qualname']}")
+
+    targets: list[_Target] = []
+    every_path = set(paths) | set(changed) | (uncertain & set(index.files))
+    for path in sorted(every_path):
+        if path in uncertain or path not in changed:
+            target = _changed_path(index, path, root)
+            if path in uncertain:
+                target.reason = "uncertain in the comparison; the whole file is used"
+            targets.append(target)
+            continue
+        ids = changed[path]
+        target = _Target(input=path, status=STATUS_MATCHED, match=SEEDING_SYMBOLS)
+        target.seeds = set(ids)
+        target.modules = {index.module_of(symbol_id) for symbol_id in ids}
+        targets.append(target)
+    targets.extend(
+        _Target(
+            input=name,
+            status=STATUS_NOT_ANALYSED,
+            reason="removed symbol; its former referrers are unknown",
+        )
+        for name in sorted(removed)
+    )
+    return targets, seeding
+
+
 def _links(data: StructureData) -> list[_Link]:
     links: list[_Link] = []
     for edge in data.edges:
@@ -253,6 +334,22 @@ def _links(data: StructureData) -> list[_Link]:
                 tuple(relation.flags),
                 relation.location,
                 relation.evidence,
+            )
+        )
+    # pytest loads a conftest for the tests below it; that is a convention, not an
+    # import, so the link is only probable.
+    # pytest طبق قرارداد conftest را بار می‌کند؛ import نیست، پس فقط «محتمل» است.
+    modules = {f.path: f.module for f in data.files if f.module}
+    for test, fixture in conftest_pairs(data):
+        links.append(
+            _Link(
+                modules.get(test, test),
+                modules.get(fixture, fixture),
+                METHOD_CONFTEST,
+                CONF_PROBABLE,
+                (),
+                SourceLocation(test, 0, 0, 0, 0),
+                METHOD_CONFTEST,
             )
         )
     return sorted(links, key=_Link.order)
@@ -404,6 +501,7 @@ def analyze_impact(
     *,
     changed_paths: Sequence[str] | None = None,
     since: str | None = None,
+    comparison: Mapping[str, Any] | None = None,
     root: Path | None = None,
 ) -> dict[str, Any]:
     """The impact of `targets` and of `changed_paths` (the files git lists).
@@ -414,9 +512,10 @@ def analyze_impact(
     """
     index = _Index(data)
     resolved = [_resolve(index, raw, root) for raw in dict.fromkeys(targets)]
-    resolved += [
-        _changed_path(index, path, root) for path in sorted(set(changed_paths or ()))
-    ]
+    seeding = {"mode": SEEDING_FILES, "comparison_verdict": ""}
+    if changed_paths is not None:
+        changed, seeding = _change_set(index, changed_paths, comparison, root)
+        resolved += changed
     seeds = {node for target in resolved for node in target.seeds}
     modules = {name for target in resolved for name in target.modules}
 
@@ -472,10 +571,21 @@ def analyze_impact(
             )
     entry_points.sort(key=lambda e: (e["type"], e["name"], e["target"]))
 
+    # A module where only some symbols are seeds: importing it is weaker evidence.
+    # ماژولی که فقط بعضی نمادهایش seed است: import آن شاهد ضعیف‌تری است.
+    symbol_modules = {
+        module
+        for target in resolved
+        if target.match in ("symbol", SEEDING_SYMBOLS)
+        for module in target.modules
+    }
+    seed_paths = {index.describe(n)["path"] for n in seeds}
+
     counts = Counter(classes.values())
     return {
         "schema": IMPACT_SCHEMA,
         "since": since,
+        "seeding": seeding,
         "targets": [t.payload() for t in resolved],
         "seeds": sorted((index.describe(n) for n in seeds), key=lambda d: d["name"]),
         "counts": {
@@ -491,5 +601,6 @@ def analyze_impact(
             seeds | set(classes),
         ),
         "entry_points": entry_points,
+        "tests": map_tests(data, impacted, seed_paths, symbol_modules),
         "limits": _limits(data),
     }

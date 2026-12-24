@@ -1122,18 +1122,6 @@ async def run(config: SarandConfig) -> int:
         except ArchitectureConfigError as exc:
             warning(f"{exc} -- analysing without layers.")
             structure_architecture = analyze_architecture(structure)
-    structure_impact: dict[str, Any] | None = None
-    if structure is not None and (config.impact or config.impact_since is not None):
-        status("Analysing the change impact...")
-        from sarand.structure.impact import analyze_impact
-
-        structure_impact = analyze_impact(
-            structure,
-            config.impact,
-            changed_paths=impact_changes,
-            since=config.impact_since,
-            root=root,
-        )
     structure_payload_plain: dict[str, Any] | None = None
     structure_comparison: dict[str, Any] | None = None
     if structure is not None and (
@@ -1162,6 +1150,19 @@ async def run(config: SarandConfig) -> int:
             compare_structures(baseline_reference, current).payload
         )
 
+    structure_impact: dict[str, Any] | None = None
+    if structure is not None and (config.impact or config.impact_since is not None):
+        status("Analysing the change impact...")
+        from sarand.structure.impact import analyze_impact
+
+        structure_impact = analyze_impact(
+            structure,
+            config.impact,
+            changed_paths=impact_changes,
+            since=config.impact_since,
+            comparison=structure_comparison,
+            root=root,
+        )
     data = ReportData(
         project_root=root,
         generated_at=datetime.now(UTC),
@@ -1368,13 +1369,28 @@ def _print_impact(impact: dict[str, Any] | None) -> bool:
         f"link(s)"
     )
     failed = False
+    tests = impact["tests"]
+    print(
+        f"Tests   : {len(tests['strong'])} strong, {len(tests['probable'])} probable "
+        f"static path(s) from {tests['test_files']} test file(s), not coverage"
+    )
+    skipped: dict[str, list[str]] = {}
     for target in impact["targets"]:
-        if target["status"] == "matched":
-            continue
-        print(f"          ! {target['input']}: {target['reason']}")
-        for candidate in target["candidates"]:
-            print(f"              {candidate}")
-        failed = failed or target["status"] == "error"
+        if target["status"] == "not_analysed":
+            skipped.setdefault(target["reason"], []).append(target["input"])
+        elif target["status"] == "error":
+            failed = True
+            print(f"          ! {target['input']}: {target['reason']}")
+            for candidate in target["candidates"]:
+                print(f"              {candidate}")
+    # A change set can hold many files with one reason; they get one line.
+    # تغییرات می‌تواند فایل‌های زیادی با یک دلیل داشته باشد؛ یک خط برای همه.
+    for reason, names in skipped.items():
+        if len(names) > _GATE_LINES // 2:
+            print(f"          ! {len(names)} not analysed ({reason}); see the report")
+        else:
+            for name in names:
+                print(f"          ! {name}: {reason}")
     return failed
 
 
