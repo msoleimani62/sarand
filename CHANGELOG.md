@@ -22,6 +22,9 @@ version may include behaviour changes.
   such path from any test (`test_paths`). This is not coverage.
 - **Readable views (R14-B slice B6).** Markdown and HTML reports show the architecture
   and change-impact sections, and the plain-text report one line for each.
+- **R14-B evaluation script (slice B7).** `scripts/r14b_eval.py` times the impact
+  queries, runs them on real commits and estimates missed impact by fault injection on a
+  throw-away copy.
 - **Architecture metrics and findings (R14-B slice B1).** `--architecture` (implies
   `--structure`) adds the object `structure_architecture` (report schema `1.14`): metrics
   for every module and package (fan-in and fan-out, instability, size, groups of related
