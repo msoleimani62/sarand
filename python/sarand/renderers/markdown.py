@@ -17,6 +17,7 @@ from sarand.core.check_states import (
     unavailable_cause,
 )
 from sarand.core.execution_coverage import coverage_lines
+from sarand.core.impact_views import analysis_blocks
 from sarand.core.markers import category_counts, marker_category
 from sarand.core.package_summary import (
     ROOT_PACKAGE,
@@ -610,6 +611,33 @@ def _render_structure_changes(data: ReportData) -> list[str]:
     return lines
 
 
+def _render_analysis(data: ReportData) -> list[str]:
+    """`--architecture` and `--impact`; the rows come from core/impact_views.py.
+
+    معماری و تحلیل اثر؛ ردیف‌ها از `core/impact_views.py` می‌آیند.
+    """
+    lines: list[str] = []
+    for block in analysis_blocks(data):
+        lines += [f"## {block.title}", "", block.note, ""]
+        lines += [f"- {_cell(line)}" for line in block.lines]
+        lines.append("")
+        for table in block.tables:
+            lines += [
+                f"### {table.title}",
+                "",
+                "| " + " | ".join(table.columns) + " |",
+                "|" + "---|" * len(table.columns),
+            ]
+            lines += [
+                "| " + " | ".join(_cell(value) for value in row) + " |"
+                for row in table.rows
+            ]
+            if table.omitted:
+                lines += ["", table.omitted]
+            lines.append("")
+    return lines
+
+
 def _render_structure(data: ReportData) -> list[str]:
     """The repository structure (`--structure`, R14-A): counts, import cycles,
     imports that could not be resolved and the external packages imported. The full
@@ -1004,6 +1032,7 @@ def render(
 
     parts.extend(_render_structure(data))
     parts.extend(_render_structure_changes(data))
+    parts.extend(_render_analysis(data))
     parts.extend(_render_baseline(data))
     parts.extend(_render_package_results(data))
     parts.extend(["## Test results", ""])

@@ -18,7 +18,8 @@ sarand --impact-since origin/main --format json
 است. `--impact-since` از `git diff --name-only` استفاده می‌کند: فایل‌های untracked وارد
 نمی‌شوند و فایل حذف‌شده بدون ارجاع‌دهنده‌های قبلی‌اش فهرست می‌شود.
 
-نتیجه در شیء `structure_impact` گزارش **JSON** است، به‌علاوه‌ی یک خط در ترمینال.
+نتیجه در شیء `structure_impact` گزارش **JSON** است. Markdown و HTML بخشی کوتاه با ابتدای
+هر فهرست نشان می‌دهند و گزارش متنی یک خط.
 
 ## محدود کردن تغییرات به نمادها
 

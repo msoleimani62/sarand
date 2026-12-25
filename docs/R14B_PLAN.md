@@ -692,4 +692,5 @@ the result. Stages after R14-B (C, D2, E, F) do not start before the R14-B gate 
 | B2 | Implemented: `--impact`, `--impact-since` (section 4.6); evaluation on real changes is pending |
 | B2b | Implemented: symbol seeds from `--structure-baseline` |
 | B3 | Implemented: `structure_impact.tests` and `structure_architecture.test_paths` (section 5.6) |
-| B6, B7 | Not started |
+| B6 | Implemented: `core/impact_views.py`; covered by unit tests, no new golden fixture |
+| B7 | Not started |

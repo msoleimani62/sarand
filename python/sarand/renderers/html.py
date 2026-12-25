@@ -23,6 +23,7 @@ from sarand.core.check_states import (
     check_state,
 )
 from sarand.core.execution_coverage import coverage_lines
+from sarand.core.impact_views import analysis_blocks
 from sarand.core.quick_context import build_quick_context, quick_context_lines
 from sarand.core.report_views import (
     ADVISORY_COLUMNS,
@@ -206,6 +207,25 @@ def _advisories_html(data: ReportData) -> str:
         f"<p>{escape(advisory_intro(data))}</p>{db}"
         + _table(ADVISORY_COLUMNS, advisory_rows(data))
     )
+
+
+def _analysis_html(data: ReportData) -> str:
+    """`--architecture` and `--impact`, the same rows as Markdown.
+
+    معماری و تحلیل اثر، با همان ردیف‌های Markdown.
+    """
+    out: list[str] = []
+    for block in analysis_blocks(data):
+        out.append(f"<h2>{escape(block.title)}</h2>")
+        out.append(f'<p class="meta">{escape(block.note)}</p>')
+        items = "".join(f"<li>{escape(line)}</li>" for line in block.lines)
+        out.append(f"<ul>{items}</ul>")
+        for table in block.tables:
+            out.append(f"<h3>{escape(table.title)}</h3>")
+            out.append(_table(table.columns, table.rows))
+            if table.omitted:
+                out.append(f"<p>{escape(table.omitted)}</p>")
+    return "".join(out)
 
 
 def _structure_html(data: ReportData) -> str:
@@ -474,6 +494,8 @@ def render(
         parts.append(structure_section)
     if changes_section := _structure_changes_html(data):
         parts.append(changes_section)
+    if analysis_section := _analysis_html(data):
+        parts.append(analysis_section)
     if baseline_section := _baseline_html(data):
         parts.append(baseline_section)
     parts.append(

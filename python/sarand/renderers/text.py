@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sarand.core.architecture import l3_lines
 from sarand.core.execution_coverage import coverage_oneline
+from sarand.core.impact_views import analysis_lines
 from sarand.core.quick_context import build_quick_context, quick_context_lines
 from sarand.models.results import ReportData
 from sarand.progress import status
@@ -55,6 +56,7 @@ def render(
             f"{info['symbols']} symbols, {info['relations']} relations "
             "-- see full report"
         )
+    lines.extend(analysis_lines(data))
     if data.structure_comparison is not None:
         from sarand.core.report_views import structure_comparison_totals
 

@@ -20,6 +20,8 @@ version may include behaviour changes.
 - **Static test mapping (R14-B slice B3).** The impact result lists the test files with a
   static path to the change (`tests`), and `--architecture` lists the modules with no
   such path from any test (`test_paths`). This is not coverage.
+- **Readable views (R14-B slice B6).** Markdown and HTML reports show the architecture
+  and change-impact sections, and the plain-text report one line for each.
 - **Architecture metrics and findings (R14-B slice B1).** `--architecture` (implies
   `--structure`) adds the object `structure_architecture` (report schema `1.14`): metrics
   for every module and package (fan-in and fan-out, instability, size, groups of related

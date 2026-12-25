@@ -450,6 +450,13 @@ row and the reviewed rows themselves are in `docs/R14A_GATE_REPORT.md` and
 All counts come from one place (`structure/serialize.py` and
 `core/report_views.py`), so the formats agree.
 
+## Architecture and change impact
+
+`--architecture`, `--impact` and `--impact-since` build on this structure. The full data is
+in the JSON report; Markdown and HTML show the top of each list and say how much was cut,
+plain text shows one line per block, and SARIF does not include them. See
+[IMPACT.md](IMPACT.md).
+
 ## Not implemented yet
 
 Comparing two runs (a baseline, R14-D), matching relations and entry points, and other

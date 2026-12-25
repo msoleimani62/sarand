@@ -18,7 +18,8 @@ A target that matches nothing, or more than one thing, is reported (with the can
 and the exit code is 1. `--impact-since` uses `git diff --name-only`: untracked files are
 not included, and a removed file is listed without its former referrers.
 
-The result is the object `structure_impact` of the **JSON** report, plus one console line.
+The result is the object `structure_impact` of the **JSON** report. Markdown and HTML show
+a short section with the top of each list, the plain-text report one line.
 
 ## Narrow the change set to symbols
 
