@@ -2,6 +2,7 @@
 
 `bench`   times the graph queries on real trees, a fresh interpreter for every run.
 `commits` runs the impact analysis on real commits, each in a temporary worktree.
+`sample`  writes a seeded sample of impact rows for a person to judge.
 `inject`  estimates missed impact: a sampled function raises, the tests run on a
           throw-away copy, and the failing test files are compared with the prediction.
 
@@ -195,6 +196,40 @@ def commits(root: Path, path_filter: str, count: int) -> None:
                 _git(root, "worktree", "remove", "--force", str(tree))
 
 
+# ----------------------------------------------------------------------------- sample
+
+REVIEW_COLUMNS = ("verdict", "note", "target", "entity", "class", "hops", "witness")
+
+
+def review_rows(data: StructureData, count: int) -> list[tuple[str, ...]]:
+    """A seeded sample of impacted entities, one witness path per row, to be judged.
+
+    The verdict and the note are left empty for the reviewer.
+
+    نمونه‌ی ثابت از نتایج اثر برای داوری انسان؛ ستون حکم خالی می‌ماند.
+    """
+    pool: list[tuple[str, ...]] = []
+    for symbol in sample_symbols(data, count):
+        target = f"{symbol.module}:{symbol.qualname}"
+        for entity in analyze_impact(data, [symbol.id])["impacted"]:
+            witness = " ; ".join(
+                f"{step['from']} {step['kind']} {step['to']} "
+                f"[{step['confidence']}] {step['path']}:{step['line']}"
+                for step in entity["witness"]
+            )
+            fields = (target, entity["name"], entity["class"], str(entity["hops"]))
+            pool.append(("", "", *fields, witness))
+    picked = random.Random(SEED).sample(pool, min(count, len(pool)))  # nosec B311
+    return sorted(picked, key=lambda row: (row[2], row[3]))
+
+
+def sample(root: Path, out: Path, count: int) -> None:
+    rows = [REVIEW_COLUMNS, *review_rows(load(root), count)]
+    text = "".join("\t".join(row) + "\n" for row in rows)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    print(f"{len(rows) - 1} rows to review in {out}")
+
+
 # ----------------------------------------------------------------------------- inject
 
 
@@ -331,6 +366,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     two.add_argument("--project", type=Path, default=Path("."))
     two.add_argument("--path", default="python/sarand/structure")
     two.add_argument("--count", type=int, default=3)
+    four = sub.add_parser("sample")
+    four.add_argument("--project", type=Path, default=Path("."))
+    four.add_argument("--out", type=Path, required=True)
+    four.add_argument("--count", type=int, default=25)
     three = sub.add_parser("inject")
     three.add_argument("--project", type=Path, default=Path("."))
     three.add_argument("--source-root", default="python")
@@ -345,6 +384,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         bench(args.input, args.rounds)
     elif args.command == "commits":
         commits(args.project.resolve(), args.path, args.count)
+    elif args.command == "sample":
+        sample(args.project.resolve(), args.out, args.count)
     else:
         return inject(
             args.project.resolve(), args.source_root, args.sample, args.pytest_args

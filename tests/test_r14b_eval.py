@@ -67,3 +67,17 @@ def test_one_measurement_times_every_phase(tmp_path: Path) -> None:
     result = r14b_eval.measure(tmp_path)
     assert result["files"] == 1
     assert {"structure", "query_one_symbol", "test_paths"} <= set(result["seconds"])
+
+
+def test_review_rows_leave_the_verdict_empty_and_show_the_witness(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "lib.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    text = "from lib import f\n\n\ndef g():\n    return f()\n"
+    (tmp_path / "use.py").write_text(text, encoding="utf-8")
+    rows = r14b_eval.review_rows(r14b_eval.load(tmp_path), 5)
+    assert rows
+    assert all(len(row) == len(r14b_eval.REVIEW_COLUMNS) for row in rows)
+    assert all(row[0] == row[1] == "" for row in rows)
+    assert "use:g" in {row[3] for row in rows}
+    assert "[definite] use.py:" in rows[0][6]

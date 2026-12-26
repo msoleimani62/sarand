@@ -14,7 +14,7 @@ commit `600d772`.
 | 2 | Confidence is respected | PASS | Unit tests; a recount of 50 targets each on sarand and pip (2306 entities): 0 violations (sandbox). |
 | 3 | Impact is deterministic | BLOCKED | Identical output for shuffled input on sarand and pip (sandbox). click is missing. |
 | 4 | Direct and transitive differ | BLOCKED | Fixture tests pass. The review of sampled impact rows is missing. |
-| 5 | Test mapping claims no coverage | BLOCKED | Wording says "not coverage". The touched-test indicator must be run again (see below). |
+| 5 | Test mapping claims no coverage | PASS | Wording says "not coverage"; naming hints are uncounted; missed tests are documented (below). |
 | 6 | Useful architecture analysis | BLOCKED | One repository of the two required. |
 | 7 | Useful impact analysis | PASS | Recall measured and every miss explained; the sample is smaller than planned. |
 | 8 | False positives are reviewed | BLOCKED | No impact sample has been reviewed. |
@@ -47,10 +47,19 @@ and does not change the recall above.
 
 ## Real commits
 
-The three commits are `9efe548`, `d4c12e0` and `85fbb16`. The first run gave the changed
-test files to the analysis as input, so "touched and predicted" was always complete and
-measured nothing. The script is fixed; the run must be repeated. With whole-file seeds the
-result of `d4c12e0` was very wide (833 direct), which is why symbol seeds exist.
+The last three commits that touched `python/sarand/structure/`, with whole-file seeds. The
+changed test files are held back from the input.
+
+| Commit | Direct | Transitive | Probable | Tests predicted | Tests touched | Both |
+|---|---|---|---|---|---|---|
+| `6f81206` | 72 | 227 | 1 | 60 | 1 | 1 |
+| `9efe548` | 77 | 38 | 1 | 17 | 1 | 1 |
+| `d4c12e0` | 885 | 779 | 130 | 131 | 9 | 8 |
+
+10 of 11 touched test files were predicted. The one miss is `test_findings_baseline_cli`,
+which runs the command line in another process; it is listed in `cannot_follow` (checked in
+the sandbox on the later tree). Touched tests are an indicator, not ground truth. With
+whole-file seeds a widely imported file gives a very wide result (131 test files).
 
 ## Performance (median seconds)
 
