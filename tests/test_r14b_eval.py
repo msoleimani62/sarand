@@ -81,3 +81,27 @@ def test_review_rows_leave_the_verdict_empty_and_show_the_witness(
     assert all(row[0] == row[1] == "" for row in rows)
     assert "use:g" in {row[3] for row in rows}
     assert "[definite] use.py:" in rows[0][6]
+
+
+def test_review_shows_the_cited_line_and_saves_each_verdict(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "use.py").write_text("x = 1\ny = f()\n", encoding="utf-8")
+    sheet = tmp_path / "impact.tsv"
+    header = "\t".join(r14b_eval.REVIEW_COLUMNS)
+    rows = "\t\tt\te\tdirect\t1\ta calls b [definite] use.py:2\n" * 2
+    sheet.write_text(f"{header}\n{rows}", encoding="utf-8")
+    answers = iter(["x", "c", "seen", "q"])
+
+    left = r14b_eval.review(sheet, tmp_path, lambda _: next(answers))
+
+    assert left == 1
+    assert "y = f()" in capsys.readouterr().out
+    saved = sheet.read_text(encoding="utf-8").splitlines()
+    assert saved[1].startswith("correct\tseen\t")
+    assert saved[2].startswith("\t\t")
+
+
+def test_check_passes_on_a_small_tree(tmp_path: Path) -> None:
+    (tmp_path / "lib.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    assert r14b_eval.check(tmp_path, 5) == 0

@@ -18,10 +18,10 @@ commit `600d772`.
 | 6 | Useful architecture analysis | BLOCKED | One repository of the two required. |
 | 7 | Useful impact analysis | PASS | Recall measured and every miss explained; the sample is smaller than planned. |
 | 8 | False positives are reviewed | BLOCKED | No impact sample has been reviewed. |
-| 9 | Performance is measured | PASS | Three inputs, five runs each (below). |
-| 10 | Analyzers stay compatible | BLOCKED | CI run 518 failed: mypy on Windows. The other jobs, macOS included, passed. |
-| 11 | D2-c, slice A | BLOCKED | The A/B cost measurement of section 6.5 item 5 was never run. |
-| 12 | D2-c, slice B | BLOCKED | The same. |
+| 9 | Performance is measured | PASS | Query timings on three inputs, and the A/B cost of B4 and B5 (below). |
+| 10 | Analyzers stay compatible | PASS | CI green on every job at `6f81206` (run 51902556872) and `4b48cf5` (run 51905674976). |
+| 11 | D2-c, slice A | PASS | Items 1 to 4 and 6 of section 6.5 in the B4 report; item 5 below. |
+| 12 | D2-c, slice B | PASS | Items 1 to 4 and 6 of section 6.5 in the B5 report; item 5 below. |
 
 ## Fault injection (an estimate)
 
@@ -76,3 +76,21 @@ whole-file seeds a widely imported file gives a very wide result (131 test files
 Building the structure dominates; the new queries stay under 0.6 s. There is no earlier
 measurement of the queries to compare with. The click structure times vary much
 (standard deviation 0.70 s).
+
+## Cost of B4 and B5 (`structure_bench`, A = `f1ac313`, B = `239f5be`)
+
+Five measured rounds after one warm-up, on the phone, interleaved.
+
+| Input | Build time, median | Ranges | Peak RSS |
+|---|---|---|---|
+| click (179 files) | 2.91 to 3.26 s (+11.8 %) | overlap | +2.5 % |
+| sarand (459 files) | 8.96 to 8.11 s (-9.4 %) | overlap | +8.9 % |
+
+**Written justification for click** (section 6.5 item 5: above 10 % needs one). The phase
+timings of the instrumented run place the added work in the two phases that the slices
+changed: `resolve` 0.245 to 0.306 s and `resolver_init` 0.004 to 0.013 s, together about
+0.07 s, 2 % of the build. `facts` and `fingerprint` did not move, `parse_imports` rose by
+0.08 s although neither slice changed it. The spread of B on click is 44 %, so the rest of
+the difference is not distinguishable from noise. No optimisation is done on this basis.
+The rise of the peak memory on sarand (92 to 100 MB) is stable and comes with about 1,250
+added relations.

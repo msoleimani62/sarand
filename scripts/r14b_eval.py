@@ -3,6 +3,8 @@
 `bench`   times the graph queries on real trees, a fresh interpreter for every run.
 `commits` runs the impact analysis on real commits, each in a temporary worktree.
 `sample`  writes a seeded sample of impact rows for a person to judge.
+`review`  shows each row with the cited source lines and records the person's verdict.
+`check`   determinism and confidence invariants on any tree.
 `inject`  estimates missed impact: a sampled function raises, the tests run on a
           throw-away copy, and the failing test files are compared with the prediction.
 
@@ -26,7 +28,7 @@ import subprocess  # nosec B404
 import sys
 import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -230,6 +232,114 @@ def sample(root: Path, out: Path, count: int) -> None:
     print(f"{len(rows) - 1} rows to review in {out}")
 
 
+# ----------------------------------------------------------------------------- review
+
+_LOCATION = re.compile(r"([\w./-]+\.py):(\d+)")
+_SHOWN_LINES = 12
+IMPACT_KEYS = {"c": "correct", "w": "wrong", "u": "unsure"}
+ARCHITECTURE_KEYS = {"g": "correct+useful", "c": "correct", "w": "wrong"}
+
+
+def cited_lines(row: Sequence[str], root: Path) -> list[str]:
+    """The source lines that a review row cites, so it can be judged on a phone.
+
+    خط‌های کدی که ردیف به آن‌ها استناد می‌کند.
+    """
+    shown: list[str] = []
+    cited = dict.fromkeys(_LOCATION.findall(" ".join(row)))
+    for name, number in list(cited)[:_SHOWN_LINES]:
+        path = root / name
+        lines = (
+            path.read_text(encoding="utf-8", errors="replace").splitlines()
+            if path.is_file()
+            else []
+        )
+        index = int(number) - 1
+        text = lines[index].strip() if 0 <= index < len(lines) else "(not found)"
+        shown.append(f"{name}:{number}\n    {text}")
+    if len(cited) > _SHOWN_LINES:
+        shown.append(f"... {len(cited) - _SHOWN_LINES} more location(s) in the file")
+    return shown
+
+
+def review(
+    sheet: Path,
+    root: Path,
+    ask: Callable[[str], str] = input,
+) -> int:
+    """Ask for a verdict on every row without one; save after each answer.
+
+    The tool shows the evidence and never proposes a verdict.
+
+    برای هر ردیف بدون حکم سؤال می‌کند و بعد از هر پاسخ ذخیره می‌کند؛ حکمی پیشنهاد نمی‌دهد.
+    """
+    rows = [line.split("\t") for line in sheet.read_text(encoding="utf-8").splitlines()]
+    header, body = rows[0], rows[1:]
+    keys = IMPACT_KEYS if "witness" in header else ARCHITECTURE_KEYS
+    menu = ", ".join(f"{key}={value}" for key, value in keys.items())
+    pending = [row for row in body if not row[0]]
+    for number, row in enumerate(pending, 1):
+        print(f"\n=== {sheet.name}: {number} of {len(pending)} ===")
+        for name, value in zip(header[2:], row[2:], strict=False):
+            if name not in ("witness", "evidence"):
+                print(f"{name}: {value}")
+        for step in row[-1].replace(" | ", " ; ").split(" ; ")[:_SHOWN_LINES]:
+            print(f"  - {step}")
+        print("\n".join(cited_lines(row, root)))
+        answer = ""
+        while answer not in (*keys, "s", "q"):
+            answer = ask(f"[{menu}, s=skip, q=quit] ").strip().lower()
+        if answer == "q":
+            break
+        if answer == "s":
+            continue
+        row[0] = keys[answer]
+        row[1] = ask("note (Enter for none) ").strip().replace("\t", " ")
+        text = "".join("\t".join(item) + "\n" for item in [header, *body])
+        sheet.write_text(text, encoding="utf-8", newline="\n")
+    left = sum(1 for row in body if not row[0])
+    print(f"{len(body) - left} of {len(body)} rows have a verdict")
+    return left
+
+
+# ------------------------------------------------------------------------------ check
+
+
+def check(root: Path, count: int) -> int:
+    """Determinism and confidence invariants of the impact of `count` symbols.
+
+    قطعی بودن خروجی و درستی دسته‌های اطمینان روی نمونه‌ای از نمادها.
+    """
+    files = source_files(root)
+    data, reversed_data = (
+        build_structure(root, files),
+        build_structure(root, files[::-1]),
+    )
+    ids = sorted(s.id for s in data.symbols)
+    picked = random.Random(SEED).sample(ids, min(count, len(ids)))  # nosec B311
+    entities = violations = 0
+    identical = True
+    for symbol in picked:
+        result = analyze_impact(data, [symbol])
+        again = analyze_impact(reversed_data, [symbol])
+        identical &= json.dumps(result, sort_keys=True) == json.dumps(
+            again, sort_keys=True
+        )
+        for entity in result["impacted"]:
+            entities += 1
+            seen = [step["confidence"] for step in entity["witness"]]
+            violations += bool(
+                "unknown" in seen
+                or (entity["class"] == "probable") != ("probable" in seen)
+                or (entity["class"] == "direct" and len(seen) != 1)
+            )
+    print(
+        f"targets {len(picked)}, entities {entities}, violations {violations}, "
+        f"identical for shuffled input: {identical}"
+    )
+    return 0 if identical and not violations else 1
+
+
 # ----------------------------------------------------------------------------- inject
 
 
@@ -370,6 +480,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     four.add_argument("--project", type=Path, default=Path("."))
     four.add_argument("--out", type=Path, required=True)
     four.add_argument("--count", type=int, default=25)
+    five = sub.add_parser("review")
+    five.add_argument("sheet", type=Path)
+    five.add_argument("--project", type=Path, required=True)
+    six = sub.add_parser("check")
+    six.add_argument("--project", type=Path, default=Path("."))
+    six.add_argument("--count", type=int, default=50)
     three = sub.add_parser("inject")
     three.add_argument("--project", type=Path, default=Path("."))
     three.add_argument("--source-root", default="python")
@@ -386,6 +502,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         commits(args.project.resolve(), args.path, args.count)
     elif args.command == "sample":
         sample(args.project.resolve(), args.out, args.count)
+    elif args.command == "review":
+        review(args.sheet, args.project.resolve())
+    elif args.command == "check":
+        return check(args.project.resolve(), args.count)
     else:
         return inject(
             args.project.resolve(), args.source_root, args.sample, args.pytest_args

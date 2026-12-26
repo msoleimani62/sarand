@@ -24,7 +24,8 @@ version may include behaviour changes.
   and change-impact sections, and the plain-text report one line for each.
 - **R14-B evaluation script (slice B7).** `scripts/r14b_eval.py` times the impact
   queries, runs them on real commits and estimates missed impact by fault injection on a
-  throw-away copy.
+  throw-away copy. It also draws the review samples, shows each row with the cited source
+  lines for a verdict, and checks determinism on any tree.
 - Impact names the test files that run code it cannot follow (`tests.cannot_follow`).
 - **Architecture metrics and findings (R14-B slice B1).** `--architecture` (implies
   `--structure`) adds the object `structure_architecture` (report schema `1.14`): metrics
