@@ -56,6 +56,10 @@ is `definite`), `probable`, `unassociated` (the test has no internal link at all
 pytest `testpaths`, named `test_*.py` or `*_test.py`, or under `tests/`. With pytest, a
 `conftest.py` links to the tests below it as `probable`.
 
+`cannot_follow` names the test files with no path that import `subprocess`, `importlib`,
+`runpy` or `multiprocessing`. They may run the changed code, for example the command line
+in another process. They are not classed and not a prediction.
+
 With `--architecture`, `test_paths` lists the modules with no static path from any test
 file. It is **not** coverage: a test may reach code through a subprocess, a plugin or a
 string that sarand cannot see.

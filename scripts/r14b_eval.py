@@ -68,10 +68,12 @@ def load(root: Path) -> StructureData:
 
 
 def _peak_rss_mb() -> float | None:
-    try:
-        import resource
-    except ImportError:
+    # A platform check, so mypy on Windows does not look for `resource`.
+    # بررسی پلتفرم تا mypy روی ویندوز دنبال `resource` نگردد.
+    if sys.platform == "win32":
         return None
+    import resource
+
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return round(peak / (1024 * 1024 if sys.platform == "darwin" else 1024), 1)
 
@@ -174,12 +176,16 @@ def commits(root: Path, path_filter: str, count: int) -> None:
             try:
                 data = load(tree)
                 changed = changed_files(tree, "HEAD~1")
+                # The touched tests are held back: given as input they would always
+                # be "found", and the column would measure nothing.
+                # تست‌های دست‌خورده از ورودی کنار می‌روند، وگرنه همیشه «پیدا» می‌شوند.
+                touched = set(changed) & set(find_test_files(data))
+                changed = [p for p in changed if p not in touched]
                 result = analyze_impact(data, changed_paths=changed, root=tree)
                 tests = result["tests"]
                 predicted = {e["path"] for e in [*tests["strong"], *tests["probable"]]}
-                touched = set(changed) & set(find_test_files(data))
                 counts = result["counts"]
-                both = touched & (predicted | set(tests["changed"]))
+                both = touched & predicted
                 print(
                     f"| {sha} | {counts['direct']} | {counts['transitive']} "
                     f"| {counts['probable']} | {len(predicted)} | {len(touched)} "

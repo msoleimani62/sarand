@@ -25,6 +25,7 @@ version may include behaviour changes.
 - **R14-B evaluation script (slice B7).** `scripts/r14b_eval.py` times the impact
   queries, runs them on real commits and estimates missed impact by fault injection on a
   throw-away copy.
+- Impact names the test files that run code it cannot follow (`tests.cannot_follow`).
 - **Architecture metrics and findings (R14-B slice B1).** `--architecture` (implies
   `--structure`) adds the object `structure_architecture` (report schema `1.14`): metrics
   for every module and package (fan-in and fan-out, instability, size, groups of related

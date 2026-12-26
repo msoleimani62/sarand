@@ -20,6 +20,7 @@ from sarand.structure.model import (
     CONF_UNKNOWN,
     EP_TEST_ROOT,
     TARGET_INTERNAL,
+    TARGET_STDLIB,
     StructureData,
 )
 
@@ -30,6 +31,9 @@ CONFTEST = "conftest.py"
 TEST_DIRS = frozenset({"tests", "test"})
 STATEMENT = "Tests with a static path to the changed code. This is not coverage."
 NO_PATH_STATEMENT = "no static path from any test file"
+# Standard modules that run or load code where no import or call can be followed.
+# ماژول‌هایی که کد را طوری اجرا یا بار می‌کنند که قابل دنبال‌کردن نیست.
+_OPAQUE = frozenset({"importlib", "multiprocessing", "runpy", "subprocess"})
 
 
 def find_test_files(data: StructureData) -> dict[str, dict[str, str]]:
@@ -193,6 +197,16 @@ def map_tests(
         )
         in stems
     ]
+    # Tests with no path that start processes or load code by name: the analysis
+    # cannot say whether they reach the change, so they are named, never classed.
+    # تست‌های بدون مسیر که پردازه اجرا می‌کنند؛ فقط نام برده می‌شوند، دسته‌بندی نه.
+    placed = {e["path"] for group in mapped.values() for e in group} | set(changed)
+    opaque = _opaque_imports(data)
+    cannot_follow = [
+        {"path": path, "imports": opaque[path]}
+        for path in sorted(tests)
+        if seed_paths and path in opaque and path not in placed
+    ]
     return {
         "statement": STATEMENT,
         "test_files": len(tests),
@@ -200,9 +214,24 @@ def map_tests(
         "strong": mapped[STRONG],
         "probable": mapped[PROBABLE],
         "unassociated": unassociated,
+        "cannot_follow": cannot_follow,
         "incomplete": sorted(incomplete.intersection(tests)),
         "name_hints": hints,
     }
+
+
+def _opaque_imports(data: StructureData) -> dict[str, list[str]]:
+    """File path -> the modules it imports that hide what gets executed.
+
+    مسیر فایل به ماژول‌هایی که اجرای پشت آن‌ها پنهان می‌ماند.
+    """
+    paths = _paths_by_node(data)
+    found: dict[str, set[str]] = defaultdict(set)
+    for edge in data.edges:
+        name = edge.requested.partition(".")[0]
+        if edge.target_class == TARGET_STDLIB and name in _OPAQUE:
+            found[paths.get(edge.source, edge.source)].add(name)
+    return {path: sorted(names) for path, names in found.items()}
 
 
 def modules_without_test_path(data: StructureData) -> dict[str, Any]:

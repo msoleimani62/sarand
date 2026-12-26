@@ -186,6 +186,14 @@ def impact_block(data: ReportData) -> Block | None:
                 _table("Dependents", ("Name", "Class", "Hops", "Via"), impacted),
                 _table("Tests to look at", ("Test file", "Path", "Via"), test_rows),
                 _table(
+                    "Tests that cannot be followed",
+                    ("Test file", "Imports"),
+                    [
+                        (e["path"], ", ".join(e["imports"]))
+                        for e in tests["cannot_follow"]
+                    ],
+                ),
+                _table(
                     "Entry points reached",
                     ("Type", "Name", "Impact"),
                     [

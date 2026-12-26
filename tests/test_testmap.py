@@ -114,3 +114,20 @@ def test_a_project_without_tests_gets_no_module_list(tmp_path: Path) -> None:
     block = analyze_architecture(data)["test_paths"]
     assert block["test_files"] == 0
     assert block["no_test_path"] == []
+
+
+def test_a_test_that_starts_processes_is_named_and_not_classed(
+    tmp_path: Path,
+) -> None:
+    files = {
+        **_PROJECT,
+        "tests/test_cli_run.py": (
+            "import subprocess\n\n\ndef test_run():\n"
+            '    subprocess.run(["x"], check=False)\n'
+        ),
+    }
+    tests = analyze_impact(_build(tmp_path, files), ["lib.py"])["tests"]
+    assert tests["cannot_follow"] == [
+        {"path": "tests/test_cli_run.py", "imports": ["subprocess"]}
+    ]
+    assert "tests/test_cli_run.py" not in _paths(tests["strong"] + tests["probable"])

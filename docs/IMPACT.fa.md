@@ -56,6 +56,10 @@ sarand --impact-since HEAD --structure-baseline /tmp/before.json --format json
 `testpaths` پایتست، با نام `test_*.py` یا `*_test.py`، یا زیر `tests/`. اگر پروژه pytest
 داشته باشد، `conftest.py` با اطمینان `probable` به تست‌های زیر خودش وصل می‌شود.
 
+فیلد `cannot_follow` فایل‌های تست بدون مسیری را نام می‌برد که `subprocess`، `importlib`،
+`runpy` یا `multiprocessing` را import می‌کنند. این‌ها ممکن است کد تغییرکرده را اجرا کنند،
+مثلاً خط فرمان را در پردازه‌ای دیگر. نه دسته‌بندی می‌شوند و نه پیش‌بینی‌اند.
+
 با `--architecture`، فیلد `test_paths` ماژول‌هایی را فهرست می‌کند که هیچ فایل تستی مسیر
 ایستایی به آن‌ها ندارد. این **پوشش تست نیست**: تست ممکن است از راه subprocess، افزونه یا
 رشته‌ای به کد برسد که sarand نمی‌بیند.

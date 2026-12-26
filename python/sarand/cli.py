@@ -1374,6 +1374,11 @@ def _print_impact(impact: dict[str, Any] | None) -> bool:
         f"Tests   : {len(tests['strong'])} strong, {len(tests['probable'])} probable "
         f"static path(s) from {tests['test_files']} test file(s), not coverage"
     )
+    if tests["cannot_follow"]:
+        print(
+            f"          ! {len(tests['cannot_follow'])} test file(s) run code that "
+            "cannot be followed; they may also be affected"
+        )
     skipped: dict[str, list[str]] = {}
     for target in impact["targets"]:
         if target["status"] == "not_analysed":
